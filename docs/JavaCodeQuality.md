@@ -644,6 +644,7 @@ An exception to this exception is when extending RemoteException, then fields sh
 **Solution:** extract the lambda expression code block into one or more separate method(s).     
 **Rule name:** LimitStatementsInLambdas   
 **Sonar rule(s):** java:S5612 - Lambdas should not have too many lines (inadequate rule).   
+**Kotlin:** the rule also exists for Kotlin. Assignments are not counted (like setters), statements in nested control structures count, statements of nested lambdas count for the nested lambda only. The default maximum is 5, like Java. Long lambdas in Kotlin are mostly found in tests and coroutine blocks: consider skipping test sources and generated code, or raise the maximum (for instance to 10) for code with many coroutine blocks. Lambdas in functions annotated with one of the annotations of the property `param-ignored-annotations` (default `Composable`, for Jetpack Compose) are not checked; add for instance `Test` for long `runTest` blocks.   
 
 ### ISR04
 **Issue:** [220](https://github.com/jborgers/PMD-jPinpoint-rules/issues/220)   
@@ -662,4 +663,5 @@ or the depth of lambda-single-expression in lambda nesting exceeds (by default) 
 **Solution:** extract the lambda expression code block into one or more separate method(s).     
 **Rule name:** LimitNestingInLambdas   
 **Sonar rule(s):** java:S5612 - Lambdas should not have too many lines (inadequate rule).   
+**Kotlin:** the rule also exists for Kotlin. A lambda with more than one statement counts as a lambda with a code block, with one statement as a single expression lambda. Same defaults as Java. Lambdas in functions annotated with one of the annotations of the property `param-ignored-annotations` (default `Composable`) are not checked, because Jetpack Compose UI code has deep nesting by design. Lambdas in `setContent { }` in a function without the annotation are still checked.   
 

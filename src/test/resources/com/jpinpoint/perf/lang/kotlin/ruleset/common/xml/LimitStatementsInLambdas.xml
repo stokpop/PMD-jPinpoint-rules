@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>violation: more statements than the maximum in a lambda</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>2</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun bad(items: List<String>) = items.map { //bad
+        val a = it.trim()
+        val b = a.lowercase()
+        println(a)
+        println(b)
+        b
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: as many statements as the maximum</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun good(items: List<String>) = items.map {
+        val a = it.trim()
+        println(a)
+        a
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: assignments are ignored, like setters, as in apply blocks of builders and configuration</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Config {
+    var a = 0
+    var b = 0
+    var c = 0
+    var d = 0
+    var e = 0
+}
+
+class Foo {
+    fun good() = Config().apply {
+        a = 1
+        b = 2
+        c = 3
+        d = 4
+        e = 5
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>statements of a nested lambda count for the nested lambda only</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun nested(items: List<String>) {
+        items.forEach { outer ->
+            println(outer)
+            items.forEach { inner -> //bad
+                println(inner)
+                println(inner)
+                println(inner)
+                println(inner)
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: statements in nested control structure bodies count for the lambda</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>2,11</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun ifElse(items: List<String>) = items.forEach { //bad
+        if (it.isEmpty()) {
+            println(1)
+            println(2)
+        } else {
+            println(3)
+        }
+    }
+
+    fun loops(items: List<List<String>>) = items.forEach { //bad
+        for (x in it) {
+            println(x)
+            println(x)
+        }
+        when (it.size) {
+            0 -> println(0)
+            else -> println(1)
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: a chained call is one statement, and one line lambdas</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun good(items: List<String>) = items
+        .filter { it.isNotEmpty() }
+        .map {
+            it.trim()
+                .lowercase()
+                .replace("a", "b")
+                .substring(1)
+                .reversed()
+        }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>functions are not lambdas: anonymous function and local function are not checked</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun good(items: List<String>) {
+        fun local() {
+            println(1)
+            println(2)
+            println(3)
+            println(4)
+            println(5)
+        }
+        items.forEach(fun(s) {
+            println(s)
+            println(s)
+            println(s)
+            println(s)
+        })
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>default maximum is 5 statements: five is fine, six is a violation</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun five(items: List<String>) = items.forEach {
+        println(1)
+        println(2)
+        println(3)
+        println(4)
+        println(5)
+    }
+
+    fun six(items: List<String>) = items.forEach { //bad
+        println(1)
+        println(2)
+        println(3)
+        println(4)
+        println(5)
+        println(6)
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: lambdas in a Composable function are ignored by default, also with a qualified annotation name</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    @Composable
+    fun Screen() {
+        Column {
+            Text("1")
+            Text("2")
+            Text("3")
+            Text("4")
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    fun Other() = Column {
+        Text("1")
+        Text("2")
+        Text("3")
+        Text("4")
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: a lambda outside a Composable function, and in a function with another annotation, is checked by default</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>2,16</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun plain() = Column { //bad
+        Text("1")
+        Text("2")
+        Text("3")
+        Text("4")
+    }
+
+    @Preview
+    @Composable
+    fun Preview() = Column {
+        Text("1")
+    }
+
+    @Test
+    fun test() = runTest { //bad
+        println(1)
+        println(2)
+        println(3)
+        println(4)
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>the ignored annotations are configurable: a list of simple names, an empty list ignores nothing</description>
+        <rule-property name="param-max">3</rule-property>
+        <rule-property name="param-ignored-annotations">Composable, Test</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    @Test
+    fun test() = runTest {
+        println(1)
+        println(2)
+        println(3)
+        println(4)
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: an empty list of ignored annotations ignores nothing</description>
+        <rule-property name="param-max">3</rule-property>
+        <rule-property name="param-ignored-annotations"></rule-property>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    @Composable
+    fun Screen() = Column { //bad
+        Text("1")
+        Text("2")
+        Text("3")
+        Text("4")
+    }
+}
+        ]]></code>
+    </test-code>
+</test-data>

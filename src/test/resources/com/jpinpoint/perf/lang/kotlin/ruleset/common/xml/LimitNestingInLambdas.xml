@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>violation: lambdas with more statements nested deeper than the block maximum, reported at the deepest one</description>
+        <rule-property name="param-block-max">1</rule-property>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun bad(a: List<List<List<String>>>) {
+        a.forEach { x ->
+            println(x)
+            x.forEach { y ->
+                println(y)
+                y.forEach { z ->  //bad
+                    println(z)
+                    println(z)
+                }
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: lambdas with more statements nested as deep as the block maximum</description>
+        <rule-property name="param-block-max">1</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun good(a: List<List<String>>) {
+        a.forEach { x ->
+            println(x)
+            x.forEach { y ->
+                println(y)
+                println(y)
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: single statement lambdas nested deeper than the single maximum</description>
+        <rule-property name="param-single-max">1</rule-property>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun bad(a: List<List<List<String>>>) =
+        a.map { it.map { s -> s.map { c -> c.length } } } //bad
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: single statement lambdas nested as deep as the single maximum, and inside lambdas with more statements</description>
+        <rule-property name="param-single-max">2</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun good(a: List<List<List<String>>>) {
+        val x = a.map { it.map { s -> s.map { c -> c.length } } }
+        a.forEach { outer ->
+            println(outer)
+            outer.map { it.map { s -> s.length } }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>functions are not lambdas: nested anonymous functions are not checked</description>
+        <rule-property name="param-block-max">1</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun good(a: List<List<List<String>>>) {
+        a.forEach(fun(x) {
+            println(x)
+            x.forEach(fun(y) {
+                println(y)
+                y.forEach(fun(z) {
+                    println(z)
+                    println(z)
+                })
+            })
+        })
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: deeply nested lambdas in a Composable function are ignored by default</description>
+        <rule-property name="param-block-max">1</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    @Composable
+    fun Screen() {
+        Column {
+            Text("a")
+            Row {
+                Text("b")
+                Box {
+                    Text("c")
+                    Text("d")
+                }
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: the same nesting in a function without the annotation, or with another one, and configurable annotations</description>
+        <rule-property name="param-block-max">1</rule-property>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,21</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun plain() {
+        Column {
+            Text("a")
+            Row {
+                Text("b")
+                Box { //bad
+                    Text("c")
+                    Text("d")
+                }
+            }
+        }
+    }
+
+    @Preview
+    fun other() {
+        Column {
+            Text("a")
+            Row {
+                Text("b")
+                Box { //bad
+                    Text("c")
+                    Text("d")
+                }
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: the ignored annotations are configurable</description>
+        <rule-property name="param-block-max">1</rule-property>
+        <rule-property name="param-ignored-annotations">Composable,Preview</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    @Preview
+    fun other() {
+        Column {
+            Text("a")
+            Row {
+                Text("b")
+                Box {
+                    Text("c")
+                    Text("d")
+                }
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+</test-data>
