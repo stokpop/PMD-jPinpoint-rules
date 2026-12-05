@@ -3329,6 +3329,21 @@ class Good {
       or pmd-kotlin:typeIs('java.util.ArrayList')
       or pmd-kotlin:typeIs('java.util.HashMap')
       or pmd-kotlin:typeIs('java.util.HashSet')
+      (: Kotlin mutable collection types, declared or inferred, unless a thread safe collection is assigned.
+         Limitation: other thread safe collections, e.g. from Guava or a factory method, are not recognized. :)
+      or (
+        (pmd-kotlin:typeIs('kotlin.collections.MutableList') or pmd-kotlin:typeIs('kotlin.collections.MutableSet')
+         or pmd-kotlin:typeIs('kotlin.collections.MutableMap'))
+        and not(.//PostfixUnaryExpression[
+          pmd-kotlin:matchesSig('java.util.concurrent.ConcurrentHashMap#<init>(*)')
+          or pmd-kotlin:matchesSig('java.util.concurrent.ConcurrentSkipListMap#<init>(*)')
+          or pmd-kotlin:matchesSig('java.util.concurrent.CopyOnWriteArrayList#<init>(*)')
+          or pmd-kotlin:matchesSig('java.util.concurrent.CopyOnWriteArraySet#<init>(*)')
+          or pmd-kotlin:matchesSig('java.util.Collections#synchronizedList(*)')
+          or pmd-kotlin:matchesSig('java.util.Collections#synchronizedSet(*)')
+          or pmd-kotlin:matchesSig('java.util.Collections#synchronizedMap(*)')
+        ])
+      )
     )
   )
 ]

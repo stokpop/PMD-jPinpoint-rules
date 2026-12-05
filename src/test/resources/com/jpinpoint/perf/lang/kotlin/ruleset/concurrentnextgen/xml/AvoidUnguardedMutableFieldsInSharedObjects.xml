@@ -360,4 +360,65 @@ class Foo {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: val MutableList field in an open OncePerRequestFilter with constructor property</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.filter.OncePerRequestFilter
+
+class Props
+
+abstract class Foo(
+    val props: Props
+) : OncePerRequestFilter() {
+    private val services: MutableList<String> = mutableListOf() // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: val MutableList field in a @Service, for comparison</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+
+@Service
+class Foo {
+    private val services: MutableList<String> = mutableListOf() // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: val field of Kotlin mutable collection type, declared or inferred. Good: read-only types and thread safe collections</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>10,11,12,13</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.ConcurrentSkipListMap
+import java.util.Collections
+
+@Service
+class Foo {
+    private val list: MutableList<String> = mutableListOf() // bad
+    private val map = mutableMapOf<String, String>() // bad, inferred
+    private val set: MutableSet<String> = mutableSetOf() // bad
+    private val linked: ArrayList<String> = ArrayList() // bad
+    private val readOnly: List<String> = listOf() // good
+    private val concurrent: MutableMap<String, String> = ConcurrentHashMap() // good
+    private val cow: MutableList<String> = CopyOnWriteArrayList() // good
+    private val skip: MutableMap<String, String> = ConcurrentSkipListMap() // good
+    private val cowSet: MutableSet<String> = CopyOnWriteArraySet() // good
+    private val sync: MutableList<String> = Collections.synchronizedList(ArrayList()) // good
+    private val syncSet: MutableSet<String> = Collections.synchronizedSet(HashSet()) // good
+    private val syncMap: MutableMap<String, String> = Collections.synchronizedMap(HashMap()) // good
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

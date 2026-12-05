@@ -2494,6 +2494,7 @@ public class StringBuilder{}
 7.  Also [See Java Concurrency In Practice, Chapter 3.5](https://books.google.nl/books?id=EK43StEVfJIC&pg=PA344&lpg=PA344&dq=See+Java+Concurrency+In+Practice,+Chapter+3.5&source=bl&ots=uo0Cw2rRmy&sig=3bythgbuQ6ijOY3vT2oVCGVhd5E&hl=en&sa=X&ved=0ahUKEwi9-8DqyPbTAhVPZlAKHWVBAMMQ6AEITTAH#v=onepage&q=See%20Java%20Concurrency%20In%20Practice%2C%20Chapter%203.5&f=false).
 8.  Kotlin: also subtypes of `jakarta.servlet.Filter`, `javax.servlet.Filter` (e.g. `OncePerRequestFilter`) and `org.springframework.web.servlet.HandlerInterceptor` are treated as shared, by type, also without a stereotype annotation: one instance serves all requests.
 9.  Kotlin: also classes annotated with `@ControllerAdvice`, `@RestControllerAdvice`, the Spring Boot actuator `@Endpoint`, `@WebEndpoint` and `@JmxEndpoint`, and `@Singleton` (`javax.inject` and `jakarta.inject`) are treated as shared.
+10. Kotlin: a `val` of type `MutableList`, `MutableSet` or `MutableMap` (declared or inferred) is reported, unless a thread safe collection is assigned: `ConcurrentHashMap`, `ConcurrentSkipListMap`, `CopyOnWriteArrayList`, `CopyOnWriteArraySet` or a `Collections.synchronizedList/Set/Map` wrapper. Other thread safe collections, e.g. from Guava or a factory method, are not recognized.
 
 **Example with issues**
 
