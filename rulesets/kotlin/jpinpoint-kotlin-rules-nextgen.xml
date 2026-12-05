@@ -1362,7 +1362,10 @@ class Bad(private val id: String) {
     and not(pmd-kotlin:typeIs('java.lang.Runnable')
         or pmd-kotlin:typeIs('java.util.concurrent.Callable')
         or pmd-kotlin:typeIs('java.lang.AutoCloseable')
-        or pmd-kotlin:typeIs('java.util.EventListener'))
+        or pmd-kotlin:typeIs('java.util.EventListener')
+        or pmd-kotlin:typeIs('jakarta.servlet.Filter')
+        or pmd-kotlin:typeIs('javax.servlet.Filter')
+        or pmd-kotlin:typeIs('org.springframework.web.servlet.HandlerInterceptor'))
     (: known non value objects by name suffix, a limitation: the name is only a heuristic :)
     and not(matches(@Identifier, '(Builder|Parser|Factory|Handler|Listener|Visitor|Provider|Client|Mapper|Converter|Manager|Helper|Util|Utils)$'))
     and (

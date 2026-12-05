@@ -182,7 +182,7 @@ Tip 2: [Project Lombok](https://projectlombok.org/features/index.html) provides 
 
 **Rule-name:** [ImplementEqualsHashCodeOnValueObjects](https://jira.rabobank.nl/browse/JPCC-21).
 
-**Kotlin:** not reported are `open`, `abstract`, `sealed` and `enum` classes, classes implementing `Runnable`, `Callable`, `AutoCloseable`, `EventListener` or `Throwable`, and classes with a name ending in `Builder`, `Parser`, `Factory`, `Handler`, `Listener`, `Visitor`, `Provider`, `Client`, `Mapper`, `Converter`, `Manager`, `Helper`, `Util` or `Utils`. The name check is a heuristic and a known limitation.
+**Kotlin:** not reported are `open`, `abstract`, `sealed` and `enum` classes, classes implementing `Runnable`, `Callable`, `AutoCloseable`, `EventListener`, `Throwable`, a servlet `Filter` (e.g. `OncePerRequestFilter`) or `HandlerInterceptor`, and classes with a name ending in `Builder`, `Parser`, `Factory`, `Handler`, `Listener`, `Visitor`, `Provider`, `Client`, `Mapper`, `Converter`, `Manager`, `Helper`, `Util` or `Utils`. The name check is a heuristic and a known limitation.
 
 #### IEAH02
 

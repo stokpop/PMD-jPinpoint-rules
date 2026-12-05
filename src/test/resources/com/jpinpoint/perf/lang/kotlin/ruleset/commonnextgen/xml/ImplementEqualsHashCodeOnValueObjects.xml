@@ -236,4 +236,62 @@ class BuilderPoint(val x: Int, val y: Int)
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>good: OncePerRequestFilter (jakarta Filter) is not a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import jakarta.servlet.FilterChain
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.web.filter.OncePerRequestFilter
+
+class Foo(val x: Int, val y: Int) : OncePerRequestFilter() {
+    override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: jakarta Filter is not a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import jakarta.servlet.Filter
+import jakarta.servlet.ServletRequest
+import jakarta.servlet.ServletResponse
+import jakarta.servlet.FilterChain
+
+class Foo(val x: Int, val y: Int) : Filter {
+    override fun doFilter(request: ServletRequest, response: ServletResponse, chain: FilterChain) {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: HandlerInterceptor is not a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.web.servlet.HandlerInterceptor
+
+class Foo(val x: Int, val y: Int) : HandlerInterceptor
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: javax Filter is not a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import javax.servlet.Filter
+import javax.servlet.FilterChain
+import javax.servlet.FilterConfig
+import javax.servlet.ServletRequest
+import javax.servlet.ServletResponse
+
+class Foo(val x: Int, val y: Int) : Filter {
+    override fun init(config: FilterConfig) {}
+    override fun doFilter(request: ServletRequest, response: ServletResponse, chain: FilterChain) {}
+    override fun destroy() {}
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
