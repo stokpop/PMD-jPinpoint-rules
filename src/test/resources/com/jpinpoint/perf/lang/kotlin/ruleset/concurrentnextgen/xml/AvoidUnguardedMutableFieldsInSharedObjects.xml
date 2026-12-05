@@ -236,4 +236,30 @@ class Demo {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: shared object by type, a OncePerRequestFilter without a stereotype annotation</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.filter.OncePerRequestFilter
+
+abstract class Foo : OncePerRequestFilter() {
+    private var count = 0 // bad: unguarded var
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: shared object by type, a HandlerInterceptor without a stereotype annotation</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.servlet.HandlerInterceptor
+
+class Foo : HandlerInterceptor {
+    private var count = 0 // bad: unguarded var
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

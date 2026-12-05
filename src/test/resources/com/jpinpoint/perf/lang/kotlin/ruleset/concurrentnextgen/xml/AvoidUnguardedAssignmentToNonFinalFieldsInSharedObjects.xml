@@ -365,4 +365,38 @@ class Sample : Base() {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: shared object by type, a OncePerRequestFilter without a stereotype annotation</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.filter.OncePerRequestFilter
+
+abstract class Foo : OncePerRequestFilter() {
+    private var count = 0
+
+    fun inc() {
+        count = count + 1 // bad - unguarded
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: shared object by type, a HandlerInterceptor without a stereotype annotation</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.servlet.HandlerInterceptor
+
+class Foo : HandlerInterceptor {
+    private var count = 0
+
+    fun inc() {
+        count = count + 1 // bad - unguarded
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
