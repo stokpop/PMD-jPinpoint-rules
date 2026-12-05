@@ -266,4 +266,75 @@ class Foo {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>no violation: a synchronized block is not a lambda, like the synchronized statement in Java</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    private val lock = Any()
+    private var count = 0
+
+    fun onThis() {
+        synchronized(this) {
+            println(1)
+            println(2)
+            println(3)
+            println(4)
+            println(5)
+        }
+    }
+
+    fun onLock() = synchronized(lock) {
+        println(1)
+        println(2)
+        println(3)
+        println(4)
+        println(5)
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: statements in a synchronized block count for the enclosing lambda, like in Java</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    private val lock = Any()
+
+    fun inLambda(items: List<String>) = items.forEach { //bad
+        println(1)
+        println(2)
+        synchronized(lock) {
+            println(3)
+            println(4)
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: a real lambda inside a synchronized block is still checked</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    private val lock = Any()
+
+    fun lambdaInSync(items: List<String>) {
+        synchronized(lock) {
+            items.forEach { //bad
+                println(1)
+                println(2)
+                println(3)
+                println(4)
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>

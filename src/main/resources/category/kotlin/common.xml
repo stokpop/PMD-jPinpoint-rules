@@ -721,17 +721,9 @@ class Foo {
           externalInfoUrl="${doc_root}/JavaCodeQuality.md#isr03">
         <description>Problem: lambda expressions with many statements are hard to understand and maintain.&#13;
             Solution: extract the lambda code into one or more well-named separate functions.&#13;
-            Note: the statements of the lambda itself are counted, also the ones in nested if, when, for and while bodies,
-            but not the statements of nested lambdas: those count for the nested lambda.
-            Assignments are not counted, like setters in the Java rule, so configuration blocks like
-            apply { a = 1; b = 2 } are not reported.
-            Chained calls are one statement.
-            Lambdas in functions with an ignored annotation are not checked, by default Composable of Jetpack Compose, where long lambdas are the norm.
-            Functions, like local functions and anonymous functions, are not lambdas and are not checked.&#13;
-            Property param-max is the maximum number of allowed statements, default 5, like the Java rule.
-            Property param-ignored-annotations is a comma separated list of simple annotation names of functions of which the lambdas are ignored, default Composable.
-            Long lambdas are mostly found in test code, like the body of runTest { }, and in coroutine blocks like withContext { }.
-            Consider skipping test sources and generated code, or add Test to the ignored annotations, or raise param-max, for instance to 10, for code with many coroutine blocks.
+            Note: assignments are not counted, synchronized blocks are not lambdas, and lambdas in functions with an ignored annotation (default Composable) are skipped.
+            Properties: param-max (default 5) and param-ignored-annotations (default Composable).
+            See the documentation for the Kotlin details.
             (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
@@ -742,9 +734,14 @@ class Foo {
                 <value><![CDATA[
 (: the statements of the lambda itself: in its body and in nested control structure bodies, but not in nested lambdas.
    Assignments are not counted, like setters in the Java rule. :)
-(: lambdas in a function with one of the ignored annotations are not reported, like Composable functions of Jetpack Compose, where deeply nested and long lambdas are the norm.
+(: lambdas in a function with one of the ignored annotations are not reported, like Composable functions of Jetpack Compose, where long lambdas are the norm.
    The annotation is matched on its simple name, also when written qualified. :)
-//LambdaLiteral[let $lambda := . return count(.//Statement[not(Assignment)][ancestor::LambdaLiteral[1] is $lambda]) > number($param-max)]
+(: the statements of the lambda itself: in its body and in nested control structure bodies, but not in nested lambdas.
+   Assignments are not counted, like setters in the Java rule.
+   A synchronized block is a block, like the Java synchronized statement, not a lambda: its statements count for the enclosing lambda, so it has none of its own and is not reported.
+   Note: other block like functions, like withLock and use, are not excluded yet, they could be added next to synchronized. :)
+//LambdaLiteral
+    [let $lambda := . return count(.//Statement[not(Assignment)][(ancestor::LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])])[last()] is $lambda]) > number($param-max)]
     [not(ancestor::FunctionDeclaration[Modifiers/Annotation//UserType/SimpleUserType[last()]/SimpleIdentifier/*/@Text = tokenize(normalize-space($param-ignored-annotations), '\s*,\s*')])]
 ]]>
                 </value>
@@ -788,13 +785,9 @@ class Foo {
           externalInfoUrl="${doc_root}/JavaCodeQuality.md#isr05">
         <description>Problem: lambda expressions with deep nesting (lambdas in lambdas) are hard to understand and maintain.&#13;
             Solution: extract the lambda code into one or more well-named separate functions.&#13;
-            Note: a lambda with more than one statement is a lambda with a code block, with one statement it is a single expression lambda.
-            A violation is reported for the deepest lambda when the depth of nested lambdas with a code block exceeds (by default) 1,
-            or the depth of single expression lambdas in lambdas exceeds (by default) 4.
-            Functions, like local functions and anonymous functions, are not lambdas and are not checked.
-            Lambdas in functions with an ignored annotation are not checked, by default Composable of Jetpack Compose, where deep nesting is the norm.&#13;
-            Properties: param-block-max is the maximum depth of nested lambdas with a code block, param-single-max the maximum depth of nested single expression lambdas.
-            Property param-ignored-annotations is a comma separated list of simple annotation names of functions of which the lambdas are ignored, default Composable.
+            Note: a lambda with more than one statement is a lambda with a code block. A violation is reported for the deepest lambda when the nesting of code block lambdas exceeds param-block-max (default 1),
+            or the nesting of single expression lambdas exceeds param-single-max (default 4). Synchronized blocks are not lambdas, and lambdas in functions with an ignored annotation (default Composable) are skipped, see param-ignored-annotations.
+            See the documentation for the Kotlin details.
             (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
@@ -806,10 +799,14 @@ class Foo {
                 <value><![CDATA[
 (: lambdas in a function with one of the ignored annotations are not reported, like Composable functions of Jetpack Compose, where deeply nested lambdas are the norm.
    The annotation is matched on its simple name, also when written qualified. :)
-(: a lambda with more than one statement is a lambda with a code block, like in Java, otherwise it is a single expression lambda :)
-(//LambdaLiteral[count(Statements/Statement) > 1][count(ancestor::LambdaLiteral[count(Statements/Statement) > 1]) > number($param-block-max)]
+(: a lambda with more than one statement is a lambda with a code block, like in Java, otherwise it is a single expression lambda.
+   A synchronized block is a block, like the Java synchronized statement, not a lambda: it is not reported and does not add a nesting level.
+   Note: other block like functions, like withLock and use, are not excluded yet, they could be added next to synchronized. :)
+(//LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])][count(Statements/Statement) > 1]
+    [count(ancestor::LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])][count(Statements/Statement) > 1]) > number($param-block-max)]
 |
-//LambdaLiteral[count(Statements/Statement) <= 1][count(ancestor::LambdaLiteral) > number($param-single-max)])
+//LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])][count(Statements/Statement) <= 1]
+    [count(ancestor::LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])]) > number($param-single-max)])
     [not(ancestor::FunctionDeclaration[Modifiers/Annotation//UserType/SimpleUserType[last()]/SimpleIdentifier/*/@Text = tokenize(normalize-space($param-ignored-annotations), '\s*,\s*')])]
 ]]>
                 </value>

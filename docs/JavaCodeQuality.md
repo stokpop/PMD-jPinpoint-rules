@@ -644,7 +644,36 @@ An exception to this exception is when extending RemoteException, then fields sh
 **Solution:** extract the lambda expression code block into one or more separate method(s).     
 **Rule name:** LimitStatementsInLambdas   
 **Sonar rule(s):** java:S5612 - Lambdas should not have too many lines (inadequate rule).   
-**Kotlin:** the rule also exists for Kotlin. Assignments are not counted (like setters), statements in nested control structures count, statements of nested lambdas count for the nested lambda only. The default maximum is 5, like Java. Long lambdas in Kotlin are mostly found in tests and coroutine blocks: consider skipping test sources and generated code, or raise the maximum (for instance to 10) for code with many coroutine blocks. Lambdas in functions annotated with one of the annotations of the property `param-ignored-annotations` (default `Composable`, for Jetpack Compose) are not checked; add for instance `Test` for long `runTest` blocks.   
+**Kotlin:** the rule also exists for Kotlin, with these differences from the Java rule:  
+
+- Assignments are not counted, like setters in Java, so configuration blocks are fine:
+
+    ```kotlin
+    Config().apply {
+        a = 1 // not counted
+        b = 2 // not counted
+    }
+    ```
+
+- Statements in nested `if`, `when` and `for` bodies count for the lambda. Statements of a nested lambda count for that nested lambda only.
+- A `synchronized` block is not a lambda, like the Java `synchronized` statement: it is not reported, and its statements count for the enclosing lambda:
+
+    ```kotlin
+    items.forEach {          // counts 5 statements: println(1), println(2), synchronized and its two statements
+        println(1)
+        println(2)
+        synchronized(lock) { // not reported itself
+            println(3)
+            println(4)
+        }
+    }
+    ```
+
+    Other block like functions, like `withLock` and `use`, are not treated this way yet.
+- Lambdas in functions with an annotation from the property `param-ignored-annotations` (default `Composable`, for Jetpack Compose) are not checked. Add `Test` to skip long `runTest { }` blocks.
+- The default maximum is 5, like Java. For code with many coroutine blocks (`withContext { }`, `runBlocking { }`) consider raising `param-max`, for instance to 10, and skipping test sources and generated code.
+
+**Properties:** `param-max` (default 5), `param-ignored-annotations` (comma separated simple names, default `Composable`).   
 
 ### ISR04
 **Issue:** [220](https://github.com/jborgers/PMD-jPinpoint-rules/issues/220)   
@@ -663,5 +692,25 @@ or the depth of lambda-single-expression in lambda nesting exceeds (by default) 
 **Solution:** extract the lambda expression code block into one or more separate method(s).     
 **Rule name:** LimitNestingInLambdas   
 **Sonar rule(s):** java:S5612 - Lambdas should not have too many lines (inadequate rule).   
-**Kotlin:** the rule also exists for Kotlin. A lambda with more than one statement counts as a lambda with a code block, with one statement as a single expression lambda. Same defaults as Java. Lambdas in functions annotated with one of the annotations of the property `param-ignored-annotations` (default `Composable`) are not checked, because Jetpack Compose UI code has deep nesting by design. Lambdas in `setContent { }` in a function without the annotation are still checked.   
+**Kotlin:** the rule also exists for Kotlin, with these differences from the Java rule:  
+
+- A lambda with more than one statement is a lambda with a code block, with one statement it is a single expression lambda. The defaults are the same as in Java. The violation is reported at the deepest lambda:
+
+    ```kotlin
+    a.forEach { x ->
+        println(x)
+        x.forEach { y ->          // code block in code block: allowed (1)
+            println(y)
+            y.forEach { z ->      // reported: code block in code block in code block
+                println(z)
+                println(z)
+            }
+        }
+    }
+    ```
+
+- A `synchronized` block is not a lambda and adds no nesting level. Other block like functions, like `withLock` and `use`, are not treated this way yet.
+- Lambdas in functions with an annotation from the property `param-ignored-annotations` (default `Composable`) are not checked, because Jetpack Compose UI code has deep nesting by design. Lambdas in `setContent { }` in a function without the annotation are still checked.
+
+**Properties:** `param-block-max` (default 1), `param-single-max` (default 4), `param-ignored-annotations` (comma separated simple names, default `Composable`).   
 
