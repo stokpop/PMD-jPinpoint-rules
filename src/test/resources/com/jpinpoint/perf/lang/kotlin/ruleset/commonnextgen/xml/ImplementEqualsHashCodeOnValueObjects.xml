@@ -132,4 +132,108 @@ class Factory {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>good: open class is not a plain value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+open class Foo(val x: Int, val y: Int)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: abstract class is not a plain value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+abstract class Foo(val x: Int, val y: Int)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: sealed class is not a plain value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+sealed class Foo(val x: Int, val y: Int)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: enum class is not a plain value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+enum class Foo(val x: Int, val y: Int) { A(1, 2), B(3, 4) }
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: implements Runnable, not a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo(val x: Int, val y: Int) : Runnable {
+    override fun run() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: implements Callable, not a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.concurrent.Callable
+
+class Foo(val x: Int, val y: Int) : Callable<Int> {
+    override fun call(): Int = x
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: implements AutoCloseable, not a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo(val x: Int, val y: Int) : AutoCloseable {
+    override fun close() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: implements EventListener, not a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.EventListener
+
+class Foo(val x: Int, val y: Int) : EventListener
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: names of known non value object types: Builder, Parser, Factory, Handler, Listener, Visitor, Provider, Client, Mapper, Converter, Manager, Helper, Util</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class FooBuilder(val x: Int, val y: Int)
+class FooParser(val x: Int, val y: Int)
+class FooFactory(val x: Int, val y: Int)
+class FooHandler(val x: Int, val y: Int)
+class FooListener(val x: Int, val y: Int)
+class FooVisitor(val x: Int, val y: Int)
+class FooProvider(val x: Int, val y: Int)
+class FooClient(val x: Int, val y: Int)
+class FooMapper(val x: Int, val y: Int)
+class FooConverter(val x: Int, val y: Int)
+class FooManager(val x: Int, val y: Int)
+class FooHelper(val x: Int, val y: Int)
+class FooUtil(val x: Int, val y: Int)
+class FooUtils(val x: Int, val y: Int)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: the suffix must be at the end of the name</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class BuilderPoint(val x: Int, val y: Int)
+        ]]></code>
+    </test-code>
+
 </test-data>

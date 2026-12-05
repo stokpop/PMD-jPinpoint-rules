@@ -1743,6 +1743,8 @@ when (type) {
 //ClassDeclaration[
     not(T-INTERFACE)
     and not(Modifiers//T-DATA)
+    (: open, abstract and sealed classes are base types, enums have identity equality :)
+    and not(Modifiers//T-OPEN or Modifiers//T-ABSTRACT or Modifiers//T-SEALED or Modifiers//T-ENUM)
     and not(pmd-kotlin:hasAnnotation('org.springframework.stereotype.Service'))
     and not(pmd-kotlin:hasAnnotation('org.springframework.stereotype.Component'))
     and not(pmd-kotlin:hasAnnotation('org.springframework.stereotype.Controller'))
@@ -1752,6 +1754,13 @@ when (type) {
     and not(pmd-kotlin:hasAnnotation('jakarta.persistence.Entity'))
     and not(pmd-kotlin:hasAnnotation('javax.persistence.Entity'))
     and not(.//DelegationSpecifier[pmd-kotlin:typeIs('java.lang.Throwable')])
+    (: by type, not value objects: runnable, callable, closeable and listener types :)
+    and not(pmd-kotlin:typeIs('java.lang.Runnable')
+        or pmd-kotlin:typeIs('java.util.concurrent.Callable')
+        or pmd-kotlin:typeIs('java.lang.AutoCloseable')
+        or pmd-kotlin:typeIs('java.util.EventListener'))
+    (: known non value objects by name suffix, a limitation: the name is only a heuristic :)
+    and not(matches(@Identifier, '(Builder|Parser|Factory|Handler|Listener|Visitor|Provider|Client|Mapper|Converter|Manager|Helper|Util|Utils)$'))
     and (
         count(ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration) (: own instance properties only, not those of a companion or nested object/class :)
         + count(PrimaryConstructor//ClassParameter[@Identifier])
