@@ -262,4 +262,102 @@ class Foo : HandlerInterceptor {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: shared object by annotation, ControllerAdvice (org.springframework)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.bind.annotation.ControllerAdvice
+
+@ControllerAdvice
+class Foo {
+    private var count = 0 // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: shared object by annotation, RestControllerAdvice (org.springframework)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.bind.annotation.RestControllerAdvice
+
+@RestControllerAdvice
+class Foo {
+    private var count = 0 // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: shared object by annotation, Endpoint (org.springframework)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.actuate.endpoint.annotation.Endpoint
+
+@Endpoint
+class Foo {
+    private var count = 0 // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: shared object by annotation, WebEndpoint (org.springframework)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.actuate.endpoint.web.annotation.WebEndpoint
+
+@WebEndpoint
+class Foo {
+    private var count = 0 // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: shared object by annotation, JmxEndpoint (org.springframework)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.actuate.endpoint.jmx.annotation.JmxEndpoint
+
+@JmxEndpoint
+class Foo {
+    private var count = 0 // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: shared object by annotation, Singleton (javax.inject)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import javax.inject.Singleton
+
+@Singleton
+class Foo {
+    private var count = 0 // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: shared object by annotation, Singleton (jakarta.inject)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import jakarta.inject.Singleton
+
+@Singleton
+class Foo {
+    private var count = 0 // bad
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

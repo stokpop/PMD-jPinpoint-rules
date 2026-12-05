@@ -219,4 +219,18 @@ class Foo : HandlerInterceptor {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: shared object by annotation, ControllerAdvice (org.springframework)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.bind.annotation.ControllerAdvice
+
+@ControllerAdvice
+class Foo {
+    var items: MutableList<String> = mutableListOf() // bad
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

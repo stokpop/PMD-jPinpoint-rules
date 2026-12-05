@@ -276,4 +276,18 @@ class Foo : HandlerInterceptor {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: shared object by annotation, ControllerAdvice</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+@org.springframework.web.bind.annotation.ControllerAdvice
+class Bad : SomeParent() {
+    fun mutateDateBad() {
+        date.setTime(100)
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

@@ -399,4 +399,22 @@ class Foo : HandlerInterceptor {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: shared object by annotation, ControllerAdvice (org.springframework)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.bind.annotation.ControllerAdvice
+
+@ControllerAdvice
+class Foo {
+    private var count = 0
+
+    fun inc() {
+        count = count + 1 // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
