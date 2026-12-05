@@ -1637,6 +1637,14 @@ static {
 ```
 
 **Rule name:** JAXBContextCreatedForEachMethodCall   
+**Kotlin:** a context created in a cache fill (`computeIfAbsent`, `getOrPut`) or in `ThreadLocal.withInitial` is not reported, because it is created once per key or per thread, not for each call. A `ThreadLocal` is not needed for thread safety: a `JAXBContext` is thread safe (a `Marshaller` is not).
+
+```kotlin
+private val cache = ConcurrentHashMap<Class<*>, JAXBContext>()
+
+fun contextFor(clazz: Class<*>): JAXBContext =
+    cache.computeIfAbsent(clazz) { JAXBContext.newInstance(clazz) } // good: once per key
+```
 
 #### IUOXAR05
 

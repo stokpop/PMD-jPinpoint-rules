@@ -74,4 +74,72 @@ fun marshal(obj: String) = CTX.createMarshaller()
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>good: JAXBContext created in computeIfAbsent of a cache, once per key</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import javax.xml.bind.JAXBContext
+import java.util.concurrent.ConcurrentHashMap
+
+class Foo {
+    private val cache = ConcurrentHashMap<Class<*>, JAXBContext>()
+
+    fun contextFor(clazz: Class<*>): JAXBContext =
+        cache.computeIfAbsent(clazz) {
+            JAXBContext.newInstance(clazz)
+        }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: JAXBContext created in getOrPut of a cache, once per key (jakarta)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import jakarta.xml.bind.JAXBContext
+
+class Foo {
+    private val cache = mutableMapOf<Class<*>, JAXBContext>()
+
+    fun contextFor(clazz: Class<*>): JAXBContext =
+        cache.getOrPut(clazz) { JAXBContext.newInstance(clazz) }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: JAXBContext created in ThreadLocal.withInitial, once per thread</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import javax.xml.bind.JAXBContext
+
+class Foo {
+    // not for thread safety: a JAXBContext is thread safe (a Marshaller is not), a ThreadLocal is not needed for it.
+    // It is just not created for each call: once per thread.
+    private val context = ThreadLocal.withInitial { JAXBContext.newInstance(Foo::class.java) }
+
+    fun contextForThread(): JAXBContext = context.get()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: JAXBContext created outside the cache lambda and only stored</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import javax.xml.bind.JAXBContext
+import java.util.concurrent.ConcurrentHashMap
+
+class Foo {
+    private val cache = ConcurrentHashMap<Class<*>, JAXBContext>()
+
+    fun contextFor(clazz: Class<*>): JAXBContext {
+        val created = JAXBContext.newInstance(clazz) // bad: created for each call
+        cache.putIfAbsent(clazz, created)
+        return created
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>

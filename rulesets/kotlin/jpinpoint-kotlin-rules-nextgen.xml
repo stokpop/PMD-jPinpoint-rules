@@ -4736,6 +4736,8 @@ class BadInterceptor : org.springframework.http.client.ClientHttpRequestIntercep
           externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#iuoxar04">
         <description>Problem: JAXBContext creation is expensive: it scans classpath for JAXB-annotated classes.
             Solution: Create and cache the JAXBContext once (e.g. in a companion object or lazy property) and reuse it.
+            Note: creation in a cache fill (computeIfAbsent, getOrPut) or in ThreadLocal.withInitial is not reported, the context is created once per key or thread.
+            A ThreadLocal is not needed for thread safety: a JAXBContext is thread safe, a Marshaller is not.
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
@@ -4748,6 +4750,13 @@ class BadInterceptor : org.springframework.http.client.ClientHttpRequestIntercep
     (: isWithin pattern :)
     and (ancestor::FunctionBody or ancestor::LambdaLiteral)
     and not(ancestor::PropertyDelegate)
+    (: not in the lambda of a cache fill or initializer: the context is created once per key or thread, not for each call.
+       Note: ThreadLocal is not needed for thread safety here, a JAXBContext is thread safe (a Marshaller is not). It is just not created for each call. :)
+    and not(ancestor::PostfixUnaryExpression[
+        pmd-kotlin:matchesSig('java.util.Map#computeIfAbsent(_,_)')
+        or pmd-kotlin:matchesSig('kotlin.collections.MutableMap#getOrPut(*)')
+        or pmd-kotlin:matchesSig('java.lang.ThreadLocal#withInitial(_)')
+    ])
     and not(ancestor::FunctionDeclaration[
         pmd-kotlin:hasAnnotation('PostConstruct')
         or pmd-kotlin:hasAnnotation('javax.annotation.PostConstruct')
