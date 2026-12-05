@@ -337,4 +337,77 @@ class Foo {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>no violation: runCatching is the Kotlin try catch, not a lambda to extract</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun a() = runCatching {
+        println(1)
+        println(2)
+        println(3)
+        println(4)
+        println(5)
+    }
+
+    fun b(items: List<String>) {
+        val result = runCatching {
+            println(1)
+            println(2)
+            println(3)
+            println(4)
+        }.getOrNull()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: statements in a runCatching block count for the enclosing lambda</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>2</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun a(items: List<String>) = items.forEach { //bad
+        println(1)
+        runCatching {
+            println(2)
+            println(3)
+            println(4)
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: lambdas chained to runCatching are real lambdas and checked, also a lambda inside runCatching</description>
+        <rule-property name="param-max">3</rule-property>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>6,15</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun chained() {
+        runCatching {
+            println(1)
+        }
+            .onFailure { //bad
+                println(1)
+                println(2)
+                println(3)
+                println(4)
+            }
+    }
+
+    fun inside(items: List<String>) = runCatching {
+        items.forEach { //bad
+            println(1)
+            println(2)
+            println(3)
+            println(4)
+        }
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>

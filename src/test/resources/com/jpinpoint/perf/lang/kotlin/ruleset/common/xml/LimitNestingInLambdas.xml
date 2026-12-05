@@ -258,4 +258,72 @@ class Foo {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>no violation: runCatching is the Kotlin try catch, it is not a lambda and adds no nesting level</description>
+        <rule-property name="param-block-max">1</rule-property>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun good(a: List<List<String>>) {
+        a.forEach { x ->
+            println(x)
+            runCatching {
+                println(1)
+                println(2)
+                x.forEach { y ->
+                    println(y)
+                    println(y)
+                }
+            }
+        }
+    }
+
+    fun onlyCatching() = runCatching {
+        runCatching {
+            runCatching {
+                println(1)
+                println(2)
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: real nested lambdas around runCatching, and lambdas chained to it, are still counted</description>
+        <rule-property name="param-block-max">1</rule-property>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>8,22</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun bad(a: List<List<List<String>>>) {
+        a.forEach { x ->
+            println(x)
+            runCatching {
+                x.forEach { y ->
+                    println(y)
+                    y.forEach { z -> //bad
+                        println(z)
+                        println(z)
+                    }
+                }
+            }
+        }
+    }
+
+    fun chained(a: List<List<String>>) {
+        runCatching { println(1) }.onFailure { e ->
+            println(e)
+            a.forEach { x ->
+                println(x)
+                a.forEach { y -> //bad
+                    println(y)
+                    println(y)
+                }
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>

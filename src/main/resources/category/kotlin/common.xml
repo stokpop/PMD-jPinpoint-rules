@@ -721,7 +721,7 @@ class Foo {
           externalInfoUrl="${doc_root}/JavaCodeQuality.md#isr03">
         <description>Problem: lambda expressions with many statements are hard to understand and maintain.&#13;
             Solution: extract the lambda code into one or more well-named separate functions.&#13;
-            Note: assignments are not counted, synchronized blocks are not lambdas, and lambdas in functions with an ignored annotation (default Composable) are skipped.
+            Note: assignments are not counted, synchronized blocks and runCatching are not lambdas, and lambdas in functions with an ignored annotation (default Composable) are skipped.
             Properties: param-max (default 5) and param-ignored-annotations (default Composable).
             See the documentation for the Kotlin details.
             (jpinpoint-rules)</description>
@@ -738,10 +738,11 @@ class Foo {
    The annotation is matched on its simple name, also when written qualified. :)
 (: the statements of the lambda itself: in its body and in nested control structure bodies, but not in nested lambdas.
    Assignments are not counted, like setters in the Java rule.
-   A synchronized block is a block, like the Java synchronized statement, not a lambda: its statements count for the enclosing lambda, so it has none of its own and is not reported.
+   A synchronized block and runCatching, the Kotlin try catch, are blocks, like the Java synchronized and try statements, not lambdas: their statements count for the enclosing lambda,
+   so they have none of their own and are not reported. Only the lambda directly after the call counts, so a chained onFailure { } is a real lambda.
    Note: other block like functions, like withLock and use, are not excluded yet, they could be added next to synchronized. :)
 //LambdaLiteral
-    [let $lambda := . return count(.//Statement[not(Assignment)][(ancestor::LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])])[last()] is $lambda]) > number($param-max)]
+    [let $lambda := . return count(.//Statement[not(Assignment)][(ancestor::LambdaLiteral[not(ancestor::PostfixUnarySuffix[1][not(preceding-sibling::PostfixUnarySuffix)]/parent::PostfixUnaryExpression[PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ('synchronized', 'runCatching')])])[last()] is $lambda]) > number($param-max)]
     [not(ancestor::FunctionDeclaration[Modifiers/Annotation//UserType/SimpleUserType[last()]/SimpleIdentifier/*/@Text = tokenize(normalize-space($param-ignored-annotations), '\s*,\s*')])]
 ]]>
                 </value>
@@ -786,7 +787,7 @@ class Foo {
         <description>Problem: lambda expressions with deep nesting (lambdas in lambdas) are hard to understand and maintain.&#13;
             Solution: extract the lambda code into one or more well-named separate functions.&#13;
             Note: a lambda with more than one statement is a lambda with a code block. A violation is reported for the deepest lambda when the nesting of code block lambdas exceeds param-block-max (default 1),
-            or the nesting of single expression lambdas exceeds param-single-max (default 4). Synchronized blocks are not lambdas, and lambdas in functions with an ignored annotation (default Composable) are skipped, see param-ignored-annotations.
+            or the nesting of single expression lambdas exceeds param-single-max (default 4). Synchronized blocks and runCatching are not lambdas, and lambdas in functions with an ignored annotation (default Composable) are skipped, see param-ignored-annotations.
             See the documentation for the Kotlin details.
             (jpinpoint-rules)</description>
         <priority>3</priority>
@@ -800,13 +801,14 @@ class Foo {
 (: lambdas in a function with one of the ignored annotations are not reported, like Composable functions of Jetpack Compose, where deeply nested lambdas are the norm.
    The annotation is matched on its simple name, also when written qualified. :)
 (: a lambda with more than one statement is a lambda with a code block, like in Java, otherwise it is a single expression lambda.
-   A synchronized block is a block, like the Java synchronized statement, not a lambda: it is not reported and does not add a nesting level.
+   A synchronized block and runCatching, the Kotlin try catch, are blocks, like the Java synchronized and try statements, not lambdas: they are not reported and do not add a nesting level.
+   Only the lambda directly after the call counts, so a chained onFailure { } is a real lambda.
    Note: other block like functions, like withLock and use, are not excluded yet, they could be added next to synchronized. :)
-(//LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])][count(Statements/Statement) > 1]
-    [count(ancestor::LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])][count(Statements/Statement) > 1]) > number($param-block-max)]
+(//LambdaLiteral[not(ancestor::PostfixUnarySuffix[1][not(preceding-sibling::PostfixUnarySuffix)]/parent::PostfixUnaryExpression[PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ('synchronized', 'runCatching')])][count(Statements/Statement) > 1]
+    [count(ancestor::LambdaLiteral[not(ancestor::PostfixUnarySuffix[1][not(preceding-sibling::PostfixUnarySuffix)]/parent::PostfixUnaryExpression[PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ('synchronized', 'runCatching')])][count(Statements/Statement) > 1]) > number($param-block-max)]
 |
-//LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])][count(Statements/Statement) <= 1]
-    [count(ancestor::LambdaLiteral[not(ancestor::PostfixUnaryExpression[1][PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = 'synchronized'])]) > number($param-single-max)])
+//LambdaLiteral[not(ancestor::PostfixUnarySuffix[1][not(preceding-sibling::PostfixUnarySuffix)]/parent::PostfixUnaryExpression[PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ('synchronized', 'runCatching')])][count(Statements/Statement) <= 1]
+    [count(ancestor::LambdaLiteral[not(ancestor::PostfixUnarySuffix[1][not(preceding-sibling::PostfixUnarySuffix)]/parent::PostfixUnaryExpression[PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ('synchronized', 'runCatching')])]) > number($param-single-max)])
     [not(ancestor::FunctionDeclaration[Modifiers/Annotation//UserType/SimpleUserType[last()]/SimpleIdentifier/*/@Text = tokenize(normalize-space($param-ignored-annotations), '\s*,\s*')])]
 ]]>
                 </value>

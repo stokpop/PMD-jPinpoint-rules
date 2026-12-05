@@ -656,7 +656,7 @@ An exception to this exception is when extending RemoteException, then fields sh
     ```
 
 - Statements in nested `if`, `when` and `for` bodies count for the lambda. Statements of a nested lambda count for that nested lambda only.
-- A `synchronized` block is not a lambda, like the Java `synchronized` statement: it is not reported, and its statements count for the enclosing lambda:
+- A `synchronized` block and `runCatching { }`, the Kotlin try catch, are not lambdas, like the Java `synchronized` and `try` statements: they are not reported, and their statements count for the enclosing lambda. A lambda chained to them, like `.onFailure { }`, is a real lambda and is checked:
 
     ```kotlin
     items.forEach {          // counts 5 statements: println(1), println(2), synchronized and its two statements
@@ -669,7 +669,7 @@ An exception to this exception is when extending RemoteException, then fields sh
     }
     ```
 
-    Other block like functions, like `withLock` and `use`, are not treated this way yet.
+    Other block like functions, like `withLock` and `use`, and the `value.runCatching { }` extension form, are not treated this way yet.
 - Lambdas in functions with an annotation from the property `param-ignored-annotations` (default `Composable`, for Jetpack Compose) are not checked. Add `Test` to skip long `runTest { }` blocks.
 - The default maximum is 5, like Java. For code with many coroutine blocks (`withContext { }`, `runBlocking { }`) consider raising `param-max`, for instance to 10, and skipping test sources and generated code.
 
@@ -709,7 +709,7 @@ or the depth of lambda-single-expression in lambda nesting exceeds (by default) 
     }
     ```
 
-- A `synchronized` block is not a lambda and adds no nesting level. Other block like functions, like `withLock` and `use`, are not treated this way yet.
+- A `synchronized` block and `runCatching { }` are not lambdas and add no nesting level. A lambda chained to them, like `.onFailure { }`, is a real lambda. Other block like functions, like `withLock` and `use`, are not treated this way yet.
 - Lambdas in functions with an annotation from the property `param-ignored-annotations` (default `Composable`) are not checked, because Jetpack Compose UI code has deep nesting by design. Lambdas in `setContent { }` in a function without the annotation are still checked.
 
 **Properties:** `param-block-max` (default 1), `param-single-max` (default 4), `param-ignored-annotations` (comma separated simple names, default `Composable`).   
