@@ -2033,7 +2033,7 @@ fun recurse(n: Int) {
           message="A call to a method of the same bean bypasses the Spring proxy: the annotation on the called method has no effect."
           class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
           externalInfoUrl="${doc_root}/JavaCodePerformance.md#ipf02">
-        <description>Problem: Spring applies annotations like Transactional, Async, Cacheable and Retryable through a proxy. A call to another method of the same class skips the proxy, so the annotation is silently ignored.
+        <description>Problem: Spring and libraries apply annotations like Transactional, Async, Cacheable, PreAuthorize and CircuitBreaker through a proxy. A call to another method of the same class skips the proxy, so the annotation is silently ignored.
             Solution: move the method to another bean, or call it through a self injected proxy. See the docs for details and limitations. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
@@ -2068,6 +2068,17 @@ fun recurse(n: Int) {
         or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.CacheEvict')
         or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.Caching')
         or pmd-kotlin:hasAnnotation('org.springframework.retry.annotation.Retryable')
+        or pmd-kotlin:hasAnnotation('org.springframework.security.access.prepost.PreAuthorize')
+        or pmd-kotlin:hasAnnotation('org.springframework.security.access.prepost.PostAuthorize')
+        or pmd-kotlin:hasAnnotation('org.springframework.security.access.annotation.Secured')
+        or pmd-kotlin:hasAnnotation('jakarta.annotation.security.RolesAllowed')
+        or pmd-kotlin:hasAnnotation('io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker')
+        or pmd-kotlin:hasAnnotation('io.github.resilience4j.retry.annotation.Retry')
+        or pmd-kotlin:hasAnnotation('io.github.resilience4j.ratelimiter.annotation.RateLimiter')
+        or pmd-kotlin:hasAnnotation('io.github.resilience4j.bulkhead.annotation.Bulkhead')
+        or pmd-kotlin:hasAnnotation('io.github.resilience4j.timelimiter.annotation.TimeLimiter')
+        or pmd-kotlin:hasAnnotation('io.micrometer.core.annotation.Timed')
+        or pmd-kotlin:hasAnnotation('io.micrometer.observation.annotation.Observed')
         (: Transactional: no problem when the caller is transactional already and the callee has no settings :)
         or (
           (pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional')

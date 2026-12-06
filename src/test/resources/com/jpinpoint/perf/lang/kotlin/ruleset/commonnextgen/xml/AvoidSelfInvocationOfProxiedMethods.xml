@@ -203,4 +203,82 @@ open class Foo {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>bad: security annotations</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>10,11,12,13</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.security.access.prepost.PostAuthorize
+import org.springframework.security.access.annotation.Secured
+import jakarta.annotation.security.RolesAllowed
+
+@Service
+open class Foo {
+    fun a() {
+        m0() // bad
+        m1() // bad
+        m2() // bad
+        m3() // bad
+    }
+    @PreAuthorize("true") open fun m0() {}
+    @PostAuthorize("true") open fun m1() {}
+    @Secured("A") open fun m2() {}
+    @RolesAllowed("A") open fun m3() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: resilience4j annotations</description>
+        <expected-problems>5</expected-problems>
+        <expected-linenumbers>11,12,13,14,15</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker
+import io.github.resilience4j.retry.annotation.Retry
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter
+import io.github.resilience4j.bulkhead.annotation.Bulkhead
+import io.github.resilience4j.timelimiter.annotation.TimeLimiter
+
+@Service
+open class Foo {
+    fun a() {
+        m0() // bad
+        m1() // bad
+        m2() // bad
+        m3() // bad
+        m4() // bad
+    }
+    @CircuitBreaker(name = "x") open fun m0() {}
+    @Retry(name = "x") open fun m1() {}
+    @RateLimiter(name = "x") open fun m2() {}
+    @Bulkhead(name = "x") open fun m3() {}
+    @TimeLimiter(name = "x") open fun m4() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: micrometer Timed and Observed</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>8,9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import io.micrometer.core.annotation.Timed
+import io.micrometer.observation.annotation.Observed
+
+@Service
+open class Foo {
+    fun a() {
+        m0() // bad
+        m1() // bad
+    }
+    @Timed open fun m0() {}
+    @Observed open fun m1() {}
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
