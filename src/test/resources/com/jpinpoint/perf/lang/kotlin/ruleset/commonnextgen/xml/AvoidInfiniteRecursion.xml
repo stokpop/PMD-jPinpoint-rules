@@ -47,4 +47,53 @@ class GoodFactorial {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>good: overload with the same number of parameters but other types is not recursion</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun doPost(url: String, body: String) {
+        doPost(url, mapOf("body" to body))
+    }
+
+    fun doPost(url: String, body: Map<String, String?>) {
+        println(url + body)
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: real recursion with an overload of other arity present</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    fun doPost(url: String, body: String) {
+        doPost(url, body) // bad
+    }
+
+    fun doPost(url: String) {
+        println(url)
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>known limitation: real recursion is not reported when an overload with the same number of parameters exists</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    fun doPost(url: String, body: String) {
+        doPost(url, body)
+    }
+
+    fun doPost(url: String, body: Map<String, String?>) {
+        println(url + body)
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

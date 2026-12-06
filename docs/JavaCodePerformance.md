@@ -2871,6 +2871,7 @@ Improper program flow
 **Rule name:** AvoidInfiniteRecursion.   
 **Note:** This rule may result in a false positive when a method calls an overloaded method with the same number of parameters, and just different type(s) for parameter number 4 or above. 
 It is recommended to rename one of the two methods for clarity.   
+**Note:** Kotlin: the called function is matched by name and number of parameters. When an overload with the same name and number of parameters exists, the call is not reported, to avoid a false positive for the overload. A real recursion in such a function is therefore missed.   
 **Note:** Be careful with recursive calls in general. Java currently does *not* optimize recursion, and it is typically expensive compared to iteration, most notably for large numbers of recursive calls. And large numbers involve the risk of OutOfMemoryError or StackOverflowError, and high CPU usage.   
 **Example:**
 ```java

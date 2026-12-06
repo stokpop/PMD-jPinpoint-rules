@@ -2002,7 +2002,8 @@ class Bad(private val id: String) {
           class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
           externalInfoUrl="${doc_root}/JavaCodePerformance.md#ipf01">
         <description>Problem: recursive calls without a clear stop condition can overflow the stack or loop forever.&#13;
-            Solution: add a terminating condition or rewrite as iteration. (jpinpoint-rules)</description>
+            Solution: add a terminating condition or rewrite as iteration.
+            Limitation: not reported when an overload with the same name and number of parameters exists. (jpinpoint-rules)</description>
         <priority>1</priority>
         <properties>
             <property name="xpath">
@@ -2017,6 +2018,15 @@ class Bad(private val id: String) {
     and not(PostfixUnarySuffix/CallSuffix//MultiplicativeOperator)
     and not(ancestor::FunctionDeclaration[1]//IfExpression[.//ComparisonExpression])
     and not(ancestor::FunctionDeclaration[1]//WhenExpression[.//ComparisonExpression])
+    (: an overload with the same name and number of parameters: the called function is unknown by name, so skip (limitation) :)
+    and not(
+        let $f := ancestor::FunctionDeclaration[1]
+        return exists($f/ancestor::*[self::ClassBody or self::KotlinFile][1]//FunctionDeclaration[
+            @Identifier = $f/@Identifier
+            and count(FunctionValueParameters//FunctionValueParameter) = count($f/FunctionValueParameters//FunctionValueParameter)
+            and not(. is $f)
+        ])
+    )
 ]
                 ]]></value>
             </property>
