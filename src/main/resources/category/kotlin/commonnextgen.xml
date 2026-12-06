@@ -2028,4 +2028,72 @@ fun recurse(n: Int) {
         ]]></example>
     </rule>
 
+    <rule name="AvoidSelfInvocationOfProxiedMethods"
+          language="kotlin"
+          message="A call to a method of the same bean bypasses the Spring proxy: the annotation on the called method has no effect."
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          externalInfoUrl="${doc_root}/JavaCodePerformance.md#ipf02">
+        <description>Problem: Spring applies annotations like Transactional, Async, Cacheable and Retryable through a proxy. A call to another method of the same class skips the proxy, so the annotation is silently ignored.
+            Solution: move the method to another bean, or call it through a self injected proxy. See the docs for details and limitations. (jpinpoint-rules)</description>
+        <priority>2</priority>
+        <properties>
+            <property name="xpath">
+                <value><![CDATA[
+(: Spring beans: self-invocation skips the proxy, so the annotation of the called method has no effect. :)
+//ClassDeclaration[
+    pmd-kotlin:hasAnnotation('org.springframework.stereotype.Service')
+    or pmd-kotlin:hasAnnotation('org.springframework.stereotype.Component')
+    or pmd-kotlin:hasAnnotation('org.springframework.stereotype.Controller')
+    or pmd-kotlin:hasAnnotation('org.springframework.stereotype.Repository')
+    or pmd-kotlin:hasAnnotation('org.springframework.web.bind.annotation.RestController')
+  ]//PostfixUnaryExpression[
+  PostfixUnarySuffix/CallSuffix
+  and (
+    (: call without receiver, or on this. Matched by name and number of arguments, a limitation for overloads. :)
+    let $name := if (PostfixUnarySuffix/NavigationSuffix)
+                 then (if (PrimaryExpression/ThisExpression and count(PostfixUnarySuffix/NavigationSuffix) = 1)
+                       then PostfixUnarySuffix/NavigationSuffix/SimpleIdentifier/*/@Text else ())
+                 else PrimaryExpression/SimpleIdentifier/*/@Text,
+        $argc := count(PostfixUnarySuffix/CallSuffix/ValueArguments/ValueArgument),
+        $cls := ancestor::ClassDeclaration[1],
+        $caller := ancestor::FunctionDeclaration[1]
+    return exists($name) and exists($cls/ClassBody//FunctionDeclaration[
+      @Identifier = $name
+      and count(FunctionValueParameters//FunctionValueParameter) = $argc
+      and ancestor::ClassDeclaration[1] is $cls
+      and (
+        pmd-kotlin:hasAnnotation('org.springframework.scheduling.annotation.Async')
+        or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.Cacheable')
+        or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.CachePut')
+        or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.CacheEvict')
+        or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.Caching')
+        or pmd-kotlin:hasAnnotation('org.springframework.retry.annotation.Retryable')
+        (: Transactional: no problem when the caller is transactional already and the callee has no settings :)
+        or (
+          (pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional')
+           or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional'))
+          and not(
+            exists($caller[pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional')
+                           or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional')])
+            and not(Modifiers//Annotation//ValueArgument)
+          )
+        )
+      )
+    ])
+  )
+]
+                ]]></value>
+            </property>
+        </properties>
+        <example><![CDATA[
+@Service
+open class Foo {
+    fun a() { b() } // bad: the proxy is bypassed, there is no transaction
+
+    @Transactional
+    open fun b() {}
+}
+        ]]></example>
+    </rule>
+
 </ruleset>

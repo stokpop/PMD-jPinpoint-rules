@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data xmlns="http://pmd.sourceforge.net/rule-tests"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+
+    <test-code>
+        <description>bad: call without receiver to a @Transactional method of the same bean</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    fun a() { b() } // bad: proxy is bypassed, no transaction
+
+    @Transactional
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: call on this to an @Async method of the same bean</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Component
+import org.springframework.scheduling.annotation.Async
+
+@Component
+open class Foo {
+    fun a() { this.b(1) } // bad
+
+    @Async
+    open fun b(x: Int) {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: cache and retry annotations</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>9,10,11</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.cache.annotation.Cacheable
+import org.springframework.cache.annotation.CacheEvict
+import org.springframework.retry.annotation.Retryable
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    fun a() {
+        c() // bad
+        d() // bad
+        e() // bad
+    }
+    @Cacheable("x") open fun c(): String = ""
+    @CacheEvict("x") open fun d() {}
+    @Retryable open fun e() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: call on another bean goes through its proxy</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo(private val other: Bar) {
+    fun a() { other.b() }
+}
+
+@Service
+open class Bar {
+    @Transactional
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: call on a self injected proxy</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Lazy
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    @Autowired
+    @Lazy
+    private lateinit var self: Foo
+
+    fun a() { self.b() }
+
+    @Transactional
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: callee without proxy annotation, and not a Spring bean</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    fun a() { b() }
+    fun b() {}
+}
+
+class NotABean {
+    fun a() { b() }
+
+    @Transactional
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: caller already has the same annotation, callee without arguments</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    @Transactional
+    open fun a() { b() }
+
+    @Transactional
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: caller has the same annotation but the callee changes the propagation</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    @Transactional open fun a() { b() } // bad: REQUIRES_NEW is ignored
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: overload with another number of arguments is not annotated</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    fun a() { b() }
+
+    fun b() {}
+
+    @Transactional
+    open fun b(x: Int) {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: the annotated method is in a nested class, not in this bean</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    fun a() { b() }
+
+    class Inner {
+        @Transactional
+        fun b() {}
+    }
+}
+        ]]></code>
+    </test-code>
+
+</test-data>

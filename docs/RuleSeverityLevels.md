@@ -42,6 +42,7 @@
 |AvoidRecompilingXPathExpression| 2| 2|
 |AvoidRecreatingDateTimeFormatter| 2| 2|
 |AvoidReflectionInToStringAndHashCode| 2| 2|
+|AvoidSelfInvocationOfProxiedMethods| 2| 2|
 |AvoidSimpleCaches|2|3| |2
 |AvoidSimpleDateFormat| 2| 2|
 |AvoidSpringApplicationContextRecreation|2|2|

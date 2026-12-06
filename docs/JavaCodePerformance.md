@@ -2928,6 +2928,27 @@ class IterationsBetter {
 **See:** [TheServerSide: Five examples of recursion](https://www.theserverside.com/blog/Coffee-Talk-Java-News-Stories-and-Opinions/examples-Java-recursion-recursive-methods), 
 [Baeldung: Java recursion](https://www.baeldung.com/java-recursion)
 
+#### IPF02
+
+**Observation: A method calls another method of the same Spring bean, and the called method has an annotation that works through a proxy, like `@Transactional`, `@Async`, `@Cacheable` or `@Retryable`.**  
+**Problem:** Spring applies these annotations with a proxy around the bean. A call within the same class (`foo()` or `this.foo()`) goes directly to the target and skips the proxy, so the annotation is silently ignored: no transaction, no caching, no async execution, no retry.  
+**Solution:** Move the called method to another bean, or call it through a self injected proxy (`@Lazy` injection of the own bean type), or restructure the code.  
+**Rule name:** AvoidSelfInvocationOfProxiedMethods (Kotlin).  
+**Note:** Not reported: a call on another bean or on a self injected proxy, a call within a class that is not a Spring bean, and a `@Transactional` method called from a `@Transactional` method when the called method has no settings (the transaction is already open). A different setting like `Propagation.REQUIRES_NEW` is reported, because it is ignored.  
+**Note:** Limitations: the called method is matched by name and number of arguments, so an overload with the same number of arguments may give a false positive. Aspects (`@Aspect`) are not covered, because the advised methods depend on the pointcut. With AspectJ weaving instead of proxies, self-invocation does work: this is not recognized. The annotations are matched by their fully qualified name, so the classes must be on the classpath of the analysis.  
+**Example:**
+```kotlin
+@Service
+open class OrderService {
+    fun placeOrder() {
+        store() // bad: the proxy is bypassed, there is no transaction
+    }
+
+    @Transactional
+    open fun store() {}
+}
+```
+
 Unnecessary execution
 ---------------------
 
