@@ -82,4 +82,99 @@ import com.fasterxml.jackson.databind.ObjectMapper
 fun toJson(obj: Any): String = ObjectMapper().writeValueAsString(obj) // bad - top-level function
         ]]></code>
     </test-code>
+    <test-code>
+        <description>bad: jacksonObjectMapper() of the Jackson 2 Kotlin module in an expression body</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+
+fun Any.toJson(): String = jacksonObjectMapper().writeValueAsString(this) // bad
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: jacksonObjectMapper() of the Jackson 3 Kotlin module (tools.jackson) in an expression body</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+import tools.jackson.module.kotlin.jacksonObjectMapper
+
+fun Any.toJson(): String = jacksonObjectMapper().writeValueAsString(this) // bad
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: Jackson 3 ObjectMapper constructor and JsonMapper builder in a function</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>5,6</expected-linenumbers>
+        <code><![CDATA[
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.json.JsonMapper
+
+class Foo {
+    fun a(): ObjectMapper = ObjectMapper() // bad
+    fun b(): ObjectMapper = JsonMapper.builder().build() // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: jacksonObjectMapper() in a top-level val, created once (both Jackson versions)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+
+private val MAPPER = jacksonObjectMapper()
+
+fun Any.toJson(): String = MAPPER.writeValueAsString(this)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: Jackson 2 jsonMapper builder function, JsonMapper and XmlMapper constructors, copy</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>7,8,9,10</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.json.JsonMapper
+import com.fasterxml.jackson.dataformat.xml.XmlMapper
+import com.fasterxml.jackson.module.kotlin.jsonMapper
+
+class Foo(private val shared: ObjectMapper) {
+    fun a() = jsonMapper { findAndAddModules() } // bad
+    fun b() = JsonMapper() // bad
+    fun c() = XmlMapper() // bad
+    fun d() = shared.copy() // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: Jackson 3 jsonMapper builder function</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+import tools.jackson.module.kotlin.jsonMapper
+
+class Foo {
+    fun a() = jsonMapper { findAndAddModules() } // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: Spring Jackson2ObjectMapperBuilder</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder
+
+class Foo {
+    fun a() =
+        Jackson2ObjectMapperBuilder.json().build<com.fasterxml.jackson.databind.ObjectMapper>() // bad
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

@@ -1774,6 +1774,8 @@ they can be shared afterwards between requests and reused. So, an option is to r
 Better is using and sharing ObjectReaders and ObjectWriters created from ObjectMapper since they are immutable and therefore guaranteed to be thread-safe.
 **Rule name:** ObjectMapperCreatedForEachMethodCall
 
+**Kotlin:** also reported: the factory functions `jacksonObjectMapper()` and `jsonMapper { }` of the Jackson Kotlin module (`com.fasterxml.jackson.module.kotlin` and Jackson 3 `tools.jackson.module.kotlin`), `ObjectMapper.copy()`, the Jackson 3 `ObjectMapper`, `JsonMapper.builder()` and `MapperBuilder.build()`, and the Spring `Jackson2ObjectMapperBuilder.build()`. `jacksonObjectMapper()` creates a new mapper for each call, so create it once in a companion object or top-level `val`.
+
 #### IUOJAR02
 
 **Observation: An ObjectMapper is used as field; an existing ObjectMapper is modified.**  

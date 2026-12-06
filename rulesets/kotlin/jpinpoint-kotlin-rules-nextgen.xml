@@ -4964,7 +4964,7 @@ class Good {
         <description>Problem: Jackson ObjectMapper/JsonMapper creation is expensive because it does much class loading.
             Solution: Since ObjectMapper/JsonMapper objects are thread-safe after configuration in one thread,
             they can be shared afterward between requests and reused. Reuse created instances from a companion object
-            or top-level val.
+            or top-level val. This includes jacksonObjectMapper() and jsonMapper { }, for Jackson 2 and 3.
             (jpinpoint-rules)
         (jpinpoint-rules)</description>
         <priority>2</priority>
@@ -4975,7 +4975,19 @@ class Good {
 //PostfixUnaryExpression[
     (pmd-kotlin:matchesSig('com.fasterxml.jackson.databind.ObjectMapper#<init>(*)')
     or pmd-kotlin:matchesSig('com.fasterxml.jackson.databind.json.JsonMapper#builder(*)')
-    or pmd-kotlin:matchesSig('com.fasterxml.jackson.databind.cfg.MapperBuilder#build()'))
+    or pmd-kotlin:matchesSig('com.fasterxml.jackson.databind.cfg.MapperBuilder#build()')
+    (: Kotlin module factory functions, top-level functions of the package :)
+    or pmd-kotlin:matchesSig('com.fasterxml.jackson.module.kotlin#jacksonObjectMapper()')
+    or pmd-kotlin:matchesSig('tools.jackson.module.kotlin#jacksonObjectMapper()')
+    or pmd-kotlin:matchesSig('com.fasterxml.jackson.module.kotlin#jsonMapper(*)')
+    or pmd-kotlin:matchesSig('tools.jackson.module.kotlin#jsonMapper(*)')
+    (: copy of an existing mapper, Spring builder. Constructors of subclasses like JsonMapper and XmlMapper match the ObjectMapper constructor. :)
+    or pmd-kotlin:matchesSig('com.fasterxml.jackson.databind.ObjectMapper#copy()')
+    or pmd-kotlin:matchesSig('org.springframework.http.converter.json.Jackson2ObjectMapperBuilder#build(*)')
+    (: Jackson 3, package tools.jackson :)
+    or pmd-kotlin:matchesSig('tools.jackson.databind.ObjectMapper#<init>(*)')
+    or pmd-kotlin:matchesSig('tools.jackson.databind.json.JsonMapper#builder(*)')
+    or pmd-kotlin:matchesSig('tools.jackson.databind.cfg.MapperBuilder#build()'))
     and (: isWithin pattern :)
     (ancestor::FunctionBody or ancestor::LambdaLiteral)
 ]
