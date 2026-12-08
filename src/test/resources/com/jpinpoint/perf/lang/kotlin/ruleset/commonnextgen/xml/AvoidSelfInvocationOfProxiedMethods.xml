@@ -281,4 +281,292 @@ open class Foo {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>bad: Spring Framework 7 resilience annotations</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>8,9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.resilience.annotation.ConcurrencyLimit
+import org.springframework.resilience.annotation.Retryable
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    fun a() {
+        c() // bad
+        d() // bad
+    }
+    @Retryable open fun c() {}
+    @ConcurrencyLimit(1) open fun d() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>transactional class: callers are transactional already, only a callee with settings is reported</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+@Transactional
+open class Foo {
+    fun a() {
+        plain()
+        requiresNew() // bad
+    }
+
+    @Transactional
+    open fun plain() {}
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    open fun requiresNew() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>jakarta transactional caller: no violation when the called method has no settings</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    @jakarta.transaction.Transactional
+    open fun a() { plain() }
+
+    @Transactional
+    open fun plain() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>jakarta transactional method called from a method that is not transactional</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    fun a() {
+        b() // bad
+    }
+
+    @jakarta.transaction.Transactional
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>transactional caller: no violation without settings, violation with settings, violation from a method that is not transactional</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>9,13</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    @Transactional
+    open fun a() {
+        plain()
+        readOnly() // bad
+    }
+
+    fun notTransactional() {
+        plain() // bad
+    }
+
+    @Transactional
+    open fun plain() {}
+
+    @Transactional(readOnly = true)
+    open fun readOnly() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: a call within a nested class that is not a bean</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    fun a() {}
+
+    class Inner {
+        fun b() { c() }
+
+        @Async
+        fun c() {}
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: each stereotype makes the class a bean</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>8,14,20</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Controller
+import org.springframework.stereotype.Repository
+import org.springframework.web.bind.annotation.RestController
+
+@Controller
+open class C {
+    fun a() { run() } // bad
+    @Async open fun run() {}
+}
+
+@Repository
+open class D {
+    fun a() { run() } // bad
+    @Async open fun run() {}
+}
+
+@RestController
+open class E {
+    fun a() { run() } // bad
+    @Async open fun run() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: CachePut and Caching</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>9,10</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.cache.annotation.CacheEvict
+import org.springframework.cache.annotation.CachePut
+import org.springframework.cache.annotation.Caching
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    fun a() {
+        c() // bad
+        d() // bad
+    }
+    @CachePut("x") open fun c(): String = ""
+    @Caching(evict = [CacheEvict("x")]) open fun d() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>jakarta transactional callee with settings is reported from a transactional caller</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    @Transactional
+    open fun a() {
+        b() // bad
+    }
+
+    @jakarta.transaction.Transactional(jakarta.transaction.Transactional.TxType.REQUIRES_NEW)
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: a call on a property of this is not a call to a function of this</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+class Other { fun b() {} }
+
+@Service
+open class Foo(private val other: Other) {
+    fun a() {
+        this.other.b()
+    }
+
+    @Async
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: an annotated function of the same name only in a nested class is not the called function</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    fun a() { run() }
+
+    fun run() {}
+
+    class Inner {
+        @Async
+        fun run() {}
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: a nested class that is not a bean calls a function that is annotated in the bean</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    @Async
+    open fun b() {}
+
+    class Inner {
+        fun c() { b() }
+        fun b() {}
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: a property with the same name as an annotated function is not a call</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    val b = 1
+
+    fun a(): Int = b + 1
+
+    @Async
+    open fun b() {}
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

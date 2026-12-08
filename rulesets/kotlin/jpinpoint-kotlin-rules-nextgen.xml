@@ -804,61 +804,72 @@ class Bad(private val id: String) {
         <properties>
             <property name="xpath">
                 <value><![CDATA[
-(: Spring beans: self-invocation skips the proxy, so the annotation of the called method has no effect. :)
+(: Spring beans: self-invocation skips the proxy, so the annotation of the called method has no effect.
+   A call without receiver, or on this, is matched by name and number of arguments, a limitation for overloads.
+   The keys (name/number of arguments) of the proxied functions are computed once per bean, to keep this linear in class size. :)
 //ClassDeclaration[
     pmd-kotlin:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-kotlin:hasAnnotation('org.springframework.stereotype.Component')
     or pmd-kotlin:hasAnnotation('org.springframework.stereotype.Controller')
     or pmd-kotlin:hasAnnotation('org.springframework.stereotype.Repository')
     or pmd-kotlin:hasAnnotation('org.springframework.web.bind.annotation.RestController')
-  ]//PostfixUnaryExpression[
-  PostfixUnarySuffix/CallSuffix
-  and (
-    (: call without receiver, or on this. Matched by name and number of arguments, a limitation for overloads. :)
-    let $name := if (PostfixUnarySuffix/NavigationSuffix)
-                 then (if (PrimaryExpression/ThisExpression and count(PostfixUnarySuffix/NavigationSuffix) = 1)
-                       then PostfixUnarySuffix/NavigationSuffix/SimpleIdentifier/*/@Text else ())
-                 else PrimaryExpression/SimpleIdentifier/*/@Text,
-        $argc := count(PostfixUnarySuffix/CallSuffix/ValueArguments/ValueArgument),
-        $cls := ancestor::ClassDeclaration[1],
-        $caller := ancestor::FunctionDeclaration[1]
-    return exists($name) and exists($cls/ClassBody//FunctionDeclaration[
-      @Identifier = $name
-      and count(FunctionValueParameters//FunctionValueParameter) = $argc
-      and ancestor::ClassDeclaration[1] is $cls
-      and (
-        pmd-kotlin:hasAnnotation('org.springframework.scheduling.annotation.Async')
-        or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.Cacheable')
-        or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.CachePut')
-        or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.CacheEvict')
-        or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.Caching')
-        or pmd-kotlin:hasAnnotation('org.springframework.retry.annotation.Retryable')
-        or pmd-kotlin:hasAnnotation('org.springframework.security.access.prepost.PreAuthorize')
-        or pmd-kotlin:hasAnnotation('org.springframework.security.access.prepost.PostAuthorize')
-        or pmd-kotlin:hasAnnotation('org.springframework.security.access.annotation.Secured')
-        or pmd-kotlin:hasAnnotation('jakarta.annotation.security.RolesAllowed')
-        or pmd-kotlin:hasAnnotation('io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker')
-        or pmd-kotlin:hasAnnotation('io.github.resilience4j.retry.annotation.Retry')
-        or pmd-kotlin:hasAnnotation('io.github.resilience4j.ratelimiter.annotation.RateLimiter')
-        or pmd-kotlin:hasAnnotation('io.github.resilience4j.bulkhead.annotation.Bulkhead')
-        or pmd-kotlin:hasAnnotation('io.github.resilience4j.timelimiter.annotation.TimeLimiter')
-        or pmd-kotlin:hasAnnotation('io.micrometer.core.annotation.Timed')
-        or pmd-kotlin:hasAnnotation('io.micrometer.observation.annotation.Observed')
-        (: Transactional: no problem when the caller is transactional already and the callee has no settings :)
-        or (
-          (pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional')
-           or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional'))
-          and not(
-            exists($caller[pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional')
-                           or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional')])
-            and not(Modifiers//Annotation//ValueArgument)
-          )
+  ]/(
+  let $cls := .,
+      (: functions of this class (not of nested classes) with an annotation that works through a proxy, except Transactional :)
+      $proxied := ClassBody//FunctionDeclaration[
+        ancestor::ClassDeclaration[1] is $cls
+        and (
+          pmd-kotlin:hasAnnotation('org.springframework.scheduling.annotation.Async')
+          or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.Cacheable')
+          or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.CachePut')
+          or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.CacheEvict')
+          or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.Caching')
+          or pmd-kotlin:hasAnnotation('org.springframework.retry.annotation.Retryable')
+          or pmd-kotlin:hasAnnotation('org.springframework.security.access.prepost.PreAuthorize')
+          or pmd-kotlin:hasAnnotation('org.springframework.security.access.prepost.PostAuthorize')
+          or pmd-kotlin:hasAnnotation('org.springframework.security.access.annotation.Secured')
+          or pmd-kotlin:hasAnnotation('jakarta.annotation.security.RolesAllowed')
+          or pmd-kotlin:hasAnnotation('io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker')
+          or pmd-kotlin:hasAnnotation('io.github.resilience4j.retry.annotation.Retry')
+          or pmd-kotlin:hasAnnotation('io.github.resilience4j.ratelimiter.annotation.RateLimiter')
+          or pmd-kotlin:hasAnnotation('io.github.resilience4j.bulkhead.annotation.Bulkhead')
+          or pmd-kotlin:hasAnnotation('io.github.resilience4j.timelimiter.annotation.TimeLimiter')
+          or pmd-kotlin:hasAnnotation('io.micrometer.core.annotation.Timed')
+          or pmd-kotlin:hasAnnotation('io.micrometer.observation.annotation.Observed')
+          or pmd-kotlin:hasAnnotation('org.springframework.resilience.annotation.Retryable')
+          or pmd-kotlin:hasAnnotation('org.springframework.resilience.annotation.ConcurrencyLimit')
         )
-      )
-    ])
-  )
-]
-                ]]></value>
+      ] ! concat(@Identifier, '/', count(FunctionValueParameters//FunctionValueParameter)),
+      (: Transactional functions: no problem when the caller is transactional already, also by its class, unless the function has settings :)
+      $txPlain := ClassBody//FunctionDeclaration[
+        ancestor::ClassDeclaration[1] is $cls
+        and (pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional'))
+      ] ! concat(@Identifier, '/', count(FunctionValueParameters//FunctionValueParameter)),
+      (: Transactional functions with settings like REQUIRES_NEW: ignored by the self-invocation, always reported :)
+      $txSettings := ClassBody//FunctionDeclaration[
+        ancestor::ClassDeclaration[1] is $cls
+        and (pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional'))
+        and Modifiers//Annotation//ValueArgument
+      ] ! concat(@Identifier, '/', count(FunctionValueParameters//FunctionValueParameter))
+  return $cls//PostfixUnaryExpression[
+    (: the nearest class: calls in a nested class that is not a bean are not reported :)
+    ancestor::ClassDeclaration[1] is $cls
+    and PostfixUnarySuffix/CallSuffix
+    and (
+      let $name := if (PostfixUnarySuffix/NavigationSuffix)
+                   then (if (PrimaryExpression/ThisExpression and count(PostfixUnarySuffix/NavigationSuffix) = 1)
+                         then PostfixUnarySuffix/NavigationSuffix/SimpleIdentifier/*/@Text else ())
+                   else PrimaryExpression/SimpleIdentifier/*/@Text,
+          $argc := count(PostfixUnarySuffix/CallSuffix/ValueArguments/ValueArgument)
+      return exists($name)
+        and (let $key := concat($name, '/', $argc) return
+             $key = ($proxied, $txSettings)
+             or ($key = $txPlain
+                 and not(exists((ancestor::FunctionDeclaration[1] | $cls)[(pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional'))]))))
+    )
+  ]
+)
+]]></value>
             </property>
         </properties>
         <example><![CDATA[
