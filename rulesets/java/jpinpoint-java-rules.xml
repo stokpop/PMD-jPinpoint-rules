@@ -901,7 +901,7 @@ class Good {
         (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,io,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
+            <property name="tags" value="cpu,io,jpinpoint-rule,multi-threading,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //MethodDeclaration[not((@Name='main' and @Static=true()) or ModifierList/Annotation/@SimpleName='PostConstruct')]//(
@@ -971,7 +971,7 @@ class MessageDigestIssue {
         (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,io,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
+            <property name="tags" value="cpu,io,jpinpoint-rule,multi-threading,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //MethodDeclaration
@@ -1096,7 +1096,7 @@ public class Foo {
             Solution: Replace StringBuffer by StringBuilder.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,multi-threading,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ConstructorCall/ClassType[pmd-java:typeIs('java.lang.StringBuffer')]
@@ -1249,6 +1249,81 @@ class Foo {
     }
 }
             ]]>
+        </example>
+    </rule>
+
+    <rule name="AvoidUnnecessarySecureRandom"
+          language="java"
+          message="Use SecureRandom only for cryptographic tasks since it is expensive."
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#iuosf03">
+        <description>
+            Problem: java.security.SecureRandom is expensive because it relies on cryptographically heavy algorithms, and
+            it uses a synchronized internal generator, so a shared instance becomes a lock-contention point across threads
+            (typically 100-300x slower than ThreadLocalRandom, and far worse under a CPU limit). In addition,
+            SecureRandom.getInstanceStrong() may block on low-entropy systems (headless servers, containers, cloud).
+            For non-cryptographic values (retries, backoff, jitter, delays, timeouts) this cost buys nothing, since
+            unpredictability is not needed there.
+            Solution: - For platform threads: Switch to ThreadLocalRandom.current(), which is non-blocking, thread-safe, and extremely fast.
+            - For virtual threads (Java 21+): ThreadLocalRandom is safe, but can cause GC pressure if used in millions of short-lived tasks.
+            Use a shared thread-safe SplittableGenerator or dedicated RandomGenerator instances.
+            Note 1: Java 17+ introduces the RandomGenerator API for fine-tuning and faster non-blocking algorithms.
+            Note 2: This rule is heuristic: it only fires when the enclosing method or variable name matches
+            'retry|jitter|backoff|delay|interval|timeout|wait', which signals non-cryptographic intent, and that same name
+            does not also contain a cryptographic term ('token|key|salt|nonce|secret|password|passwd|pwd|crypt|cipher|
+            signature|otp|uuid|guid|seed|hash'), which would indicate a genuine cryptographic use (e.g.
+            generateSessionTimeoutToken() is not flagged). Being name-based it can still miss cases or over-report; suppress
+            remaining false positives with @SuppressWarnings / NOPMD where the use is really cryptographic.
+        (jpinpoint-rules)</description>
+        <priority>2</priority>
+        <properties>
+            <property name="tags" value="cpu,io,jpinpoint-rule,multi-threading,performance,sustainability-high" type="String" description="classification"/>
+            <property name="xpath">
+                <value>
+                    <![CDATA[
+(: Heuristic: flag a SecureRandom usage only in a timing context - the enclosing method or variable name matches the :)
+(: include list (retry|jitter|...) - AND that same name does not also signal cryptographic intent. The exclude list cuts :)
+(: frequent false positives such as generateSessionTimeoutToken() (crypto token that happens to contain 'timeout'). :)
+//*[self::ConstructorCall or self::MethodCall or self::VariableAccess]
+    [pmd-java:typeIs('java.security.SecureRandom')]
+    [ancestor::MethodDeclaration[matches(@Name, 'retry|jitter|backoff|delay|interval|timeout|wait', 'i')
+         and not(matches(@Name, 'token|key|salt|nonce|secret|password|passwd|pwd|crypt|cipher|signature|otp|uuid|guid|seed|hash', 'i'))]
+     or ancestor::VariableDeclarator[matches(@Name, 'retry|jitter|backoff|delay|interval|timeout|wait', 'i')
+         and not(matches(@Name, 'token|key|salt|nonce|secret|password|passwd|pwd|crypt|cipher|signature|otp|uuid|guid|seed|hash', 'i'))]]
+                ]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+import java.security.SecureRandom;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.random.RandomGenerator;
+
+public class RetryService {
+
+    // Bad: expensive and lock-contended across threads
+    public void executeWithRetryBad() {
+        SecureRandom random = new SecureRandom();
+        long jitter = random.nextInt(1000);
+        // ... retry logic
+    }
+
+    // Good (Platform Threads): Fast, non-blocking, and thread-safe
+    public void executeWithRetryGood() {
+        long jitter = ThreadLocalRandom.current().nextInt(1000);
+        // ... retry logic
+    }
+
+    // Good (Java 21+ / Virtual Threads): Uses a shared, modern, non-blocking LXM algorithm
+    private static final RandomGenerator JITTER_GEN = RandomGenerator.of("L64X128MixRandom");
+
+    public void executeWithRetryVirtualThreadsGood() {
+        long jitter = JITTER_GEN.nextInt(1000);
+        // ... retry logic
+    }
+}
+        ]]>
         </example>
     </rule>
 
@@ -2369,6 +2444,11 @@ class Foo {
         ((@MethodName!='of' and (pmd-java:typeIsExactly('java.util.Set') or pmd-java:typeIsExactly('java.util.Map'))))
         (: cannot determine type, indirect #194 :)
         or (not(pmd-java:typeIs('java.util.Set') or pmd-java:typeIs('java.util.Map')))
+        (: Guava enum map/set, statically typed as ImmutableMap/ImmutableSet, e.g. stream.collect(Maps.toImmutableEnumMap(..)) #194 :)
+        or descendant-or-self::MethodCall[pmd-java:matchesSig('com.google.common.collect.Maps#toImmutableEnumMap(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Maps#immutableEnumMap(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Sets#toImmutableEnumSet(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Sets#immutableEnumSet(_*)')]
      )]
 ]
 |
@@ -2382,6 +2462,11 @@ class Foo {
         ((@MethodName!='of' and (pmd-java:typeIsExactly('java.util.Set') or pmd-java:typeIsExactly('java.util.Map'))))
         (: cannot determine type, indirect #194 :)
         or (not(pmd-java:typeIs('java.util.Set') or pmd-java:typeIs('java.util.Map')))
+        (: Guava enum map/set, statically typed as ImmutableMap/ImmutableSet, e.g. stream.collect(Maps.toImmutableEnumMap(..)) #194 :)
+        or descendant-or-self::MethodCall[pmd-java:matchesSig('com.google.common.collect.Maps#toImmutableEnumMap(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Maps#immutableEnumMap(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Sets#toImmutableEnumSet(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Sets#immutableEnumSet(_*)')]
      )
 ]
 ]]></value>
@@ -3227,6 +3312,46 @@ public class FooGood {
 
 <!-- END Included file 'common_std.xml' -->
 <!-- BEGIN Included file 'concurrent.xml' -->
+    <rule name="AvoidAsyncWithDefaultExecutor"
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="java"
+          message="Specify a dedicated, properly sized executor for @Async, for instance @Async(&quot;myPool&quot;)."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#ia16">
+        <description>Spring @Async is used without specifying an executor.
+            Problem: The default executor is shared by all async methods and is not sized for the call;
+            a slow or unavailable remote service can eat up all its threads.
+            &#13;
+            Solution: Specify a dedicated, properly sized and monitored executor bean, e.g. @Async("myPool").
+            Note: also finds empty @Async() and an empty String constant of the same class as value.
+            (jpinpoint-rules)
+        (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tags" value="bad-practice,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: @Async without executor name uses the default executor: no value member, as in @Async or @Async(), or an empty value, 
+   literal or via a String constant of the same class :)
+//Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]
+    [let $value := AnnotationMemberList/MemberValuePair[@Name='value']/*
+     return empty($value)
+         or $value[self::StringLiteral[@Empty=true()]
+             or (self::VariableAccess and (let $n := @Name return ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $n]/StringLiteral[@Empty=true()]))]]
+    ]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+@Async // bad
+public void bad() {}
+
+@Async("myPool") // good
+public void good() {}
+    ]]>
+        </example>
+    </rule>
+
         <rule name="AvoidCommonPoolForBlockingCalls" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule" language="java"
               message="Avoid the ForkJoinPool::commonPool used in parallelStream for blocking calls."
               externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#ia09">
@@ -3773,18 +3898,31 @@ enum Good {
   (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
+    or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
     or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
+    (: Spring MVC advice and Spring Boot actuator endpoint singleton beans :)
+    or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.ControllerAdvice')
+    or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestControllerAdvice')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.annotation.Endpoint')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.web.annotation.WebEndpoint')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.jmx.annotation.JmxEndpoint')
+    (: JSR-330 Singleton, also used by e.g. Micronaut and Guice :)
+    or pmd-java:hasAnnotation('javax.inject.Singleton')
+    or pmd-java:hasAnnotation('jakarta.inject.Singleton')
     or (pmd-java:hasAnnotation('javax.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('javax.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('javax.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
     or (pmd-java:hasAnnotation('jakarta.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
    )
-   (: not shared when request or prototype scope :)
-   and not(pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and .//AnnotationMemberList/MemberValuePair[
+   (: Not shared if request or prototype scoped, checking only the class's own @Scope, as literal or constant. :)
+   (: Exception: an @Aspect is always shared, whatever its scope or proxyMode. Spring AOP caches the first instance of the aspect bean :)
+   (: (LazySingletonAspectInstanceFactoryDecorator), so all requests and threads use it. perthis/pertarget aspects get one instance per advised bean. :)
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Scope')]/AnnotationMemberList/MemberValuePair[
        StringLiteral[contains(@Image,'request') or contains(@Image,'prototype')]
        or FieldAccess[@Name='SCOPE_REQUEST' or @Name='SCOPE_PROTOTYPE']/TypeExpression[pmd-java:typeIs('org.springframework.beans.factory.config.ConfigurableBeanFactory')]]
     )
-   and not(pmd-java:hasAnnotation('org.springframework.context.annotation.RequestScope'))
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
    (: if @NotThreadSafe no checking :)
    and not(pmd-java:hasAnnotation('net.jcip.annotations.NotThreadSafe'))
 ]
@@ -4161,19 +4299,33 @@ public class Good {
   (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
+    or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
     or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
+    (: Spring MVC advice and Spring Boot actuator endpoint singleton beans :)
+    or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.ControllerAdvice')
+    or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestControllerAdvice')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.annotation.Endpoint')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.web.annotation.WebEndpoint')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.jmx.annotation.JmxEndpoint')
+    (: JSR-330 Singleton, also used by e.g. Micronaut and Guice :)
+    or pmd-java:hasAnnotation('javax.inject.Singleton')
+    or pmd-java:hasAnnotation('jakarta.inject.Singleton')
     or (pmd-java:hasAnnotation('javax.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('javax.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('javax.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
     or (pmd-java:hasAnnotation('jakarta.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
    )
+   (: Not shared if request or prototype scoped, checking only the class's own @Scope, as literal or constant. :)
+   (: Exception: an @Aspect is always shared, whatever its scope or proxyMode. Spring AOP caches the first instance of the aspect bean :)
+   (: (LazySingletonAspectInstanceFactoryDecorator), so all requests and threads use it. perthis/pertarget aspects get one instance per advised bean. :)
    (: no @RequestScope annotation :)
-   and not (pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and .//AnnotationMemberList/MemberValuePair[
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Scope')]/AnnotationMemberList/MemberValuePair[
        StringLiteral[contains(@Image,'request') or contains(@Image,'prototype')]
        or FieldAccess[@Name='SCOPE_REQUEST' or @Name='SCOPE_PROTOTYPE']/TypeExpression[pmd-java:typeIs('org.springframework.beans.factory.config.ConfigurableBeanFactory')]]
     )
     (: no request or prototype @Scope, literal or via constant :)
-  and not(pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
+  and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
   (: if @NotThreadSafe no checking :)
   and not(pmd-java:hasAnnotation('net.jcip.annotations.NotThreadSafe'))
   (: no checking if @ConfigurationProperties and no @Setter :)
@@ -4430,18 +4582,31 @@ public class Good {
    (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
+    or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
     or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
+    (: Spring MVC advice and Spring Boot actuator endpoint singleton beans :)
+    or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.ControllerAdvice')
+    or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestControllerAdvice')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.annotation.Endpoint')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.web.annotation.WebEndpoint')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.jmx.annotation.JmxEndpoint')
+    (: JSR-330 Singleton, also used by e.g. Micronaut and Guice :)
+    or pmd-java:hasAnnotation('javax.inject.Singleton')
+    or pmd-java:hasAnnotation('jakarta.inject.Singleton')
     or (pmd-java:hasAnnotation('javax.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('javax.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('javax.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
     or (pmd-java:hasAnnotation('jakarta.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
    )
-   (: not shared when request or prototype scope :)
-   and not(pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and .//AnnotationMemberList/MemberValuePair[
+   (: Not shared if request or prototype scoped, checking only the class's own @Scope, as literal or constant. :)
+   (: Exception: an @Aspect is always shared, whatever its scope or proxyMode. Spring AOP caches the first instance of the aspect bean :)
+   (: (LazySingletonAspectInstanceFactoryDecorator), so all requests and threads use it. perthis/pertarget aspects get one instance per advised bean. :)
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Scope')]/AnnotationMemberList/MemberValuePair[
        StringLiteral[contains(@Image,'request') or contains(@Image,'prototype')]
        or FieldAccess[@Name='SCOPE_REQUEST' or @Name='SCOPE_PROTOTYPE']/TypeExpression[pmd-java:typeIs('org.springframework.beans.factory.config.ConfigurableBeanFactory')]]
     )
-   and not(pmd-java:hasAnnotation('org.springframework.context.annotation.RequestScope'))
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
    (: if @NotThreadSafe no checking :)
    and not(pmd-java:hasAnnotation('net.jcip.annotations.NotThreadSafe'))
    (: ConfigurationProperties assumed executed only once, no violation, except if Lombok Setter :)
@@ -4584,18 +4749,31 @@ class BadMutableTypes {
    (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
+    or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
     or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
+    (: Spring MVC advice and Spring Boot actuator endpoint singleton beans :)
+    or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.ControllerAdvice')
+    or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestControllerAdvice')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.annotation.Endpoint')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.web.annotation.WebEndpoint')
+    or pmd-java:hasAnnotation('org.springframework.boot.actuate.endpoint.jmx.annotation.JmxEndpoint')
+    (: JSR-330 Singleton, also used by e.g. Micronaut and Guice :)
+    or pmd-java:hasAnnotation('javax.inject.Singleton')
+    or pmd-java:hasAnnotation('jakarta.inject.Singleton')
     or (pmd-java:hasAnnotation('javax.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('javax.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('javax.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
     or (pmd-java:hasAnnotation('jakarta.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
    )
-   (: not shared when request or prototype scope :)
-   and not(pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and .//AnnotationMemberList/MemberValuePair[
+   (: Not shared if request or prototype scoped, checking only the class's own @Scope, as literal or constant. :)
+   (: Exception: an @Aspect is always shared, whatever its scope or proxyMode. Spring AOP caches the first instance of the aspect bean :)
+   (: (LazySingletonAspectInstanceFactoryDecorator), so all requests and threads use it. perthis/pertarget aspects get one instance per advised bean. :)
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Scope')]/AnnotationMemberList/MemberValuePair[
        StringLiteral[contains(@Image,'request') or contains(@Image,'prototype')]
        or FieldAccess[@Name='SCOPE_REQUEST' or @Name='SCOPE_PROTOTYPE']/TypeExpression[pmd-java:typeIs('org.springframework.beans.factory.config.ConfigurableBeanFactory')]]
     )
-   and not(pmd-java:hasAnnotation('org.springframework.context.annotation.RequestScope'))
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
    (: if @NotThreadSafe no checking :)
    and not(pmd-java:hasAnnotation('net.jcip.annotations.NotThreadSafe'))
    (: ConfigurationProperties assumed executed only once, no violation, except if Lombok Setter :)
@@ -4949,6 +5127,168 @@ class Good1 {
                 ]]>
             </example>
         </rule>
+
+    <rule name="SetPoolSizeForTaskScheduler"
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="java"
+          message="Configure the pool size for the ThreadPoolTaskScheduler."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#ia17">
+        <description>The org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler pool size is not configured.
+            Problem: The default pool size is 1, so scheduled tasks are executed serially and a slow task delays all others.
+            &#13;
+            Solution: Call setPoolSize with a value based on the number and duration of the scheduled tasks.
+            Limitation: a helper method called with another instance of the same type also counts as configuring this instance.
+            (jpinpoint-rules)
+        (jpinpoint-rules)</description>
+        <priority>2</priority>
+        <properties>
+            <property name="tags" value="bad-practice,jpinpoint-rule,memory,performance,sustainability-low" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: Find creations of the type that have no (complete) pool size configuration. Where the sizes may be set is limited to the created instance, to avoid crediting other instances. :)
+//ConstructorCall[pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler')]
+    [(: scope: where the instance is created: the block of a local variable declaration, else the method, constructor or initializer, or the class for a field.
+        The block limits the calls to the ones where the variable is visible, so a sibling block with a same named local does not count. :)
+     let $scope := (parent::VariableDeclarator/parent::LocalVariableDeclaration/parent::Block, (ancestor::MethodDeclaration | ancestor::ConstructorDeclaration | ancestor::Initializer | ancestor::ClassBody)[last()])[1],
+         (: methods of the same class that are called from the scope, they may do the configuration, e.g. configure(executor).
+            Matched on name and number of arguments, so an uncalled overload does not count, and only for calls without receiver or on this,
+            so a same named method of another object does not count. :)
+         (: name/arity keys of the receiver-less calls in scope, computed once: matching methods against them keeps this linear in class size :)
+         $callKeys := $scope//MethodCall[not(*[1][not(self::ArgumentList or self::ThisExpression)])] ! concat(@MethodName, '/', count(ArgumentList/*)),
+         $helpers := ancestor::ClassBody[1]/MethodDeclaration[concat(@Name, '/', @Arity) = $callKeys],
+         (: name of the variable the instance is assigned to: declaration, field or assignment, if any :)
+         $var := (parent::VariableDeclarator/@Name, parent::AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess]/@Name)[1],
+         (: assigned to this.field: a plain access of the same name in this method or constructor is a local or parameter, not the field :)
+         $thisTarget := exists(parent::AssignmentExpression/*[1][self::FieldAccess]),
+         (: calls made on the created instance: a builder chain around the constructor call, or calls on the variable or on a chain
+            starting at the variable (b.corePoolSize(1).maxPoolSize(2)), not when the variable only appears as argument.
+            For fields, skip same named locals or parameters (shadowing). :)
+         $own := (ancestor::MethodCall | $scope//(MethodCall | MethodReference)[exists($var) and (let $m := . return exists(.//*[
+             (self::FieldAccess or (self::VariableAccess and not(($scope[self::ClassBody] or $thisTarget) and ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
+             and @Name = $var and not(ancestor::ArgumentList[ancestor::MethodCall[. is $m]])]))]),
+         (: calls of the instance plus all calls in called methods of the same class, in those any receiver counts :)
+         $all := ($own | $helpers//(MethodCall | MethodReference))
+     (: violation unless the pool size is set, checked on the method signature so a same named method of another type does not count :)
+     (: matchesSig does not work on method references (scheduler::setPoolSize), those are checked on method name and type of the qualifier :)
+     return not($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler#setPoolSize(int)')]
+                | $all[self::MethodReference][@MethodName = 'setPoolSize' and *[1][pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler')]])]
+    ]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+private ThreadPoolTaskScheduler bad() {
+    return new ThreadPoolTaskScheduler(); // bad
+}
+
+private ThreadPoolTaskScheduler good() {
+    ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+    scheduler.setPoolSize(5);
+    return scheduler;
+}
+    ]]>
+        </example>
+    </rule>
+
+    <rule name="SetPoolSizesForTaskExecutor"
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="java"
+          message="Configure the core and max pool size for the ThreadPoolTaskExecutor or its builder."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#ia01">
+        <description>The org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor, or Spring Boot ThreadPoolTaskExecutorBuilder/TaskExecutorBuilder, pool sizes are not
+            configured in the method, constructor, initializer or, for fields, class where it is created,
+            or in a method of the same class that is called from there.
+            The sizes must be set on the created instance (or its builder chain), in the called method any receiver counts.
+            Problem: It has a default core pool size of 1, an unlimited max pool size and an unlimited queue, which are almost never appropriate:
+            effectively single threaded; and when only the queue capacity is limited, too many threads when the called service is slow or unavailable.
+            &#13;
+            Solution: Call setCorePoolSize and setMaxPoolSize (corePoolSize and maxPoolSize for the builders) with values based on measurements.
+            Note: the builder is immutable, the rule only checks that the sizes are called, not that the result is used.
+            TaskExecutorBuilder was removed in Spring Boot 3.4. Sizes set in other classes are not seen by this rule.
+            Limitation: a helper method called with another instance of the same type also counts as configuring this instance.
+            (jpinpoint-rules)
+        (jpinpoint-rules)</description>
+        <priority>2</priority>
+        <properties>
+            <property name="tags" value="bad-practice,jpinpoint-rule,memory,performance,sustainability-low" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: Find creations of the executor, or of its Spring Boot builder, that have no (complete) pool size configuration.
+   Where the sizes may be set is limited to the created instance, to avoid crediting other instances.
+   Kept simple on purpose: it is only checked that the sizes are called, not that the result of the immutable builder is used. :)
+//ConstructorCall[pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor')
+        or pmd-java:typeIs('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder')
+        or pmd-java:typeIs('org.springframework.boot.task.TaskExecutorBuilder')]
+    [let $ctor := .,
+         (: the fluent chain around the constructor call, like new Builder().queueCapacity(1).corePoolSize(2): the method calls that have
+            the constructor call as receiver, not as (nested) argument. The last one of the chain is the outermost call. :)
+         $chain := ancestor::MethodCall[let $m := . return not($ctor/ancestor::ArgumentList[ancestor::MethodCall[. is $m]])],
+         $top := ($chain[1], .)[1],
+         (: scope: where the instance is created: the block of a local variable declaration, else the method, constructor or initializer, or the class for a field.
+            The block limits the calls to the ones where the variable is visible, so a sibling block with a same named local does not count. :)
+         $scope := ($top/parent::VariableDeclarator/parent::LocalVariableDeclaration/parent::Block, (ancestor::MethodDeclaration | ancestor::ConstructorDeclaration | ancestor::Initializer | ancestor::ClassBody)[last()])[1],
+         (: methods of the same class that are called from the scope, they may do the configuration, e.g. configure(executor).
+            Matched on name and number of arguments, so an uncalled overload does not count, and only for calls without receiver or on this,
+            so a same named method of another object does not count. :)
+         (: name/arity keys of the receiver-less calls in scope, computed once: matching methods against them keeps this linear in class size :)
+         $callKeys := $scope//MethodCall[not(*[1][not(self::ArgumentList or self::ThisExpression)])] ! concat(@MethodName, '/', count(ArgumentList/*)),
+         $helpers := ancestor::ClassBody[1]/MethodDeclaration[concat(@Name, '/', @Arity) = $callKeys],
+         (: name of the variable the instance, or its fluent chain, is assigned to: declaration, field or assignment, if any :)
+         $var := ($top/parent::VariableDeclarator/@Name, $top/parent::AssignmentExpression[*[2] is $top]/*[1][self::VariableAccess or self::FieldAccess]/@Name)[1],
+         (: assigned to this.field: a plain access of the same name in this method or constructor is a local or parameter, not the field :)
+         $thisTarget := exists($top/parent::AssignmentExpression[*[2] is $top]/*[1][self::FieldAccess]),
+         (: calls made on the created instance: the fluent chain around the constructor call, or calls on the variable, not when the variable only appears as argument.
+            For fields, skip same named locals or parameters (shadowing). :)
+         $own := ($chain | $scope//(MethodCall | MethodReference)[exists($var) and (let $m := . return exists(.//*[
+             (self::FieldAccess or (self::VariableAccess and not(($scope[self::ClassBody] or $thisTarget) and ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
+             and @Name = $var and not(ancestor::ArgumentList[ancestor::MethodCall[. is $m]])]))]),
+         (: calls on the instance plus all calls in called methods of the same class, in those any receiver counts :)
+         $all := ($own | $helpers//(MethodCall | MethodReference))
+     (: violation unless both sizes are set, checked on the method signature so same named methods of other types do not count.
+        matchesSig does not work on method references (executor::setCorePoolSize), those are checked on method name and type of the qualifier. :)
+     return not(($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setCorePoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#corePoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#corePoolSize(int)')]
+                | $all[self::MethodReference][(@MethodName = 'setCorePoolSize' and *[1][pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor')])
+                     or (@MethodName = 'corePoolSize' and *[1][pmd-java:typeIs('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder') or pmd-java:typeIs('org.springframework.boot.task.TaskExecutorBuilder')])])
+         and ($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setMaxPoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#maxPoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#maxPoolSize(int)')]
+                | $all[self::MethodReference][(@MethodName = 'setMaxPoolSize' and *[1][pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor')])
+                     or (@MethodName = 'maxPoolSize' and *[1][pmd-java:typeIs('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder') or pmd-java:typeIs('org.springframework.boot.task.TaskExecutorBuilder')])]))]
+    ]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+private ThreadPoolTaskExecutor bad() {
+    ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); // bad
+    executor.setQueueCapacity(10);
+    executor.initialize();
+    return executor;
+}
+
+private ThreadPoolTaskExecutor good() {
+    ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+    executor.setCorePoolSize(10);
+    executor.setMaxPoolSize(20);
+    executor.setQueueCapacity(10);
+    executor.initialize();
+    return executor;
+}
+
+Object badBuilder() {
+    return new ThreadPoolTaskExecutorBuilder().queueCapacity(10).build(); // bad
+}
+
+Object goodBuilder() {
+    return new ThreadPoolTaskExecutorBuilder().corePoolSize(10).maxPoolSize(20).queueCapacity(10).build();
+}
+    ]]>
+        </example>
+    </rule>
 
         <rule name="SynchronizingForLocalVars" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule" language="java" message="Local variables don't need synchronization"               externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#tutc12">
             <description>In the synchronized block, only local variables seem to be accessed. Problem: synchronization has overhead and may introduce lock contention.
@@ -5328,7 +5668,7 @@ class Good {
         (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,multi-threading,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ClassType[pmd-java:typeIs('org.springframework.ws.soap.saaj.SaajSoapMessageFactory')

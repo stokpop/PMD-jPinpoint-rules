@@ -62,7 +62,8 @@ public class RulesetMerger {
     // "nextgen" source files (e.g. category/kotlin/commonnextgen.xml) hold rewrites of existing rules that require
     // a newer PMD version (e.g. new Kotlin type-resolution XPath functions from PMD 7.28.0). They are excluded from
     // the regular merged ruleset (so that one keeps working on older PMD versions), and instead published as a
-    // separate "-nextgen" overlay ruleset that references the regular one and overrides just those rules.
+    // separate, self-contained "-nextgen" ruleset: it holds the nextgen rules plus all rules of the regular ruleset
+    // inlined, except the ones the nextgen rules replace.
     private static final String NEXTGEN_MARKER = "nextgen";
     private static final String NEXTGEN_OUTPUT_SUFFIX = "-nextgen";
     private static final String NEXTGEN_RULE_SET_LINE_TEMPLATE = "<ruleset name=\"%s\" %n" +
@@ -80,6 +81,7 @@ public class RulesetMerger {
     private static final String RESULT_START_LINE = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
     private static final String RESULT_END_LINE = "</ruleset>";
     private static final String DESCRIPTION_END_TAG = "</description>";
+    private static final String TAGGED_DESCRIPTION_END = String.format("(%s)%s", "jpinpoint-rules", DESCRIPTION_END_TAG);
     private static final String RESULT_RULE_SET_LINE_TEMPLATE = "<ruleset name=\"%s\" %n" +
             "         xmlns=\"http://pmd.sourceforge.net/ruleset/2.0.0\" %n"  +
             "         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" %n" +
@@ -200,15 +202,15 @@ public class RulesetMerger {
                 mergeFileIntoLines(new File(ourProjectRulesDir, eachFileName), mergedFileLines);
             }
             if (IS_ADD_TAG_TO_DESCRIPTION_AND_DOC) {
-                mergedFileLines = addTagToDescriptionAndDoc(mergedFileLines, String.format("(%s)%s", "jpinpoint-rules", DESCRIPTION_END_TAG));
+                mergedFileLines = addTagToDescriptionAndDoc(mergedFileLines, TAGGED_DESCRIPTION_END);
             }
             mergedFileLines.add(RESULT_END_LINE);
 
             List<String> allLines = new ArrayList<>(headerLines);
             allLines.addAll(mergedFileLines);
-            OutputStream out = new BufferedOutputStream(Files.newOutputStream(resultFile.toPath()));
-            IOUtils.writeLines(allLines, LSEP, out, Charset.defaultCharset());
-            out.close(); // will flush
+            try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(resultFile.toPath()))) {
+                IOUtils.writeLines(allLines, LSEP, out, Charset.defaultCharset());
+            } // closing flushes
             System.out.println(String.format("INFO: merged files into '%s'.", resultFile.getPath()));
         }
         catch(IOException e) {
@@ -218,7 +220,7 @@ public class RulesetMerger {
 
         if (nextgenRulesFiles.length > 0) {
             Arrays.sort(nextgenRulesFiles);
-            mergeNextgenOverlay(ourProjectRulesDir, ourRulesFiles, nextgenRulesFiles, outputDir, resultFile.getName(), resultRulesName, language);
+            mergeNextgenOverlay(ourProjectRulesDir, ourRulesFiles, nextgenRulesFiles, optionalExtRulesFile, outputDir, resultFile.getName(), resultRulesName);
         }
     }
 
@@ -235,8 +237,8 @@ public class RulesetMerger {
      * quirks), all of the base ruleset's rules are inlined here directly (minus the ones redefined by the
      * nextgen source file(s)), instead of being referenced.
      */
-    private static void mergeNextgenOverlay(File ourProjectRulesDir, String[] ourRulesFiles, String[] nextgenRulesFiles,
-                                             File outputDir, String baseResultFileName, String resultRulesName, Language language) {
+    private static void mergeNextgenOverlay(File ourProjectRulesDir, String[] ourRulesFiles, String[] nextgenRulesFiles, File optionalExtRulesFile,
+                                             File outputDir, String baseResultFileName, String resultRulesName) {
         String nextgenResultRulesName = resultRulesName + NEXTGEN_OUTPUT_SUFFIX;
         File nextgenResultFile = new File(outputDir, nextgenResultRulesName + ".xml");
         System.out.println("INFO: start on '" + nextgenResultFile.getName() + "'");
@@ -259,26 +261,30 @@ public class RulesetMerger {
             headerLines.add("");
 
             List<String> baseRulesLines = new ArrayList<>();
+            // same as the regular ruleset: the external (company) rules first, then ours
+            if (optionalExtRulesFile != null) {
+                mergeFileIntoLinesExcluding(optionalExtRulesFile, baseRulesLines, overriddenRuleNames);
+            }
             for (String eachFileName : ourRulesFiles) {
                 mergeFileIntoLinesExcluding(new File(ourProjectRulesDir, eachFileName), baseRulesLines, overriddenRuleNames);
             }
 
             if (IS_ADD_TAG_TO_DESCRIPTION_AND_DOC) {
-                nextgenFileLines = addTagToDescriptionAndDoc(nextgenFileLines, String.format("(%s)%s", "jpinpoint-rules", DESCRIPTION_END_TAG));
-                baseRulesLines = addTagToDescriptionAndDoc(baseRulesLines, String.format("(%s)%s", "jpinpoint-rules", DESCRIPTION_END_TAG));
+                nextgenFileLines = addTagToDescriptionAndDoc(nextgenFileLines, TAGGED_DESCRIPTION_END);
+                baseRulesLines = addTagToDescriptionAndDoc(baseRulesLines, TAGGED_DESCRIPTION_END);
             }
 
             List<String> allLines = new ArrayList<>(headerLines);
             allLines.addAll(nextgenFileLines);
             allLines.addAll(baseRulesLines);
             allLines.add(RESULT_END_LINE);
-            OutputStream out = new BufferedOutputStream(Files.newOutputStream(nextgenResultFile.toPath()));
-            IOUtils.writeLines(allLines, LSEP, out, Charset.defaultCharset());
-            out.close();
-            System.out.println(String.format("INFO: merged nextgen overlay into '%s'.", nextgenResultFile.getPath()));
+            try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(nextgenResultFile.toPath()))) {
+                IOUtils.writeLines(allLines, LSEP, out, Charset.defaultCharset());
+            }
+            System.out.printf("INFO: merged nextgen overlay into '%s'.%n", nextgenResultFile.getPath());
         }
         catch (IOException e) {
-            System.out.println(String.format("Error while trying to merge nextgen overlay into '%s'.", nextgenResultFile.getPath()));
+            System.out.printf("Error while trying to merge nextgen overlay into '%s'.%n", nextgenResultFile.getPath());
             System.out.println(e);
         }
     }
@@ -297,29 +303,20 @@ public class RulesetMerger {
     }
 
     private static void mergeFileIntoLines(File file, List<String> mergedFileLines) throws IOException {
-        try (InputStream is1 = Files.newInputStream(file.toPath())) { //NOPMD //NOSONAR - suppressed BufferFilesNewStream - IOUtils.readLines already buffers
-            System.out.print(String.format("INFO: processing '%s'", file.getName()));
-            List<String> file1Lines = IOUtils.readLines(is1, Charset.defaultCharset()); // uses a BufferedReader
-
-            List<List<String>> ruleLinesList1 = parseSortIntoRuleLinesList(file1Lines);
-            mergedFileLines.add(String.format(BEGIN_INCLUDED_FILE_COMMENT_TEMPLATE, file.getName()));
-            for (List<String> ruleLines : ruleLinesList1) {
-                mergedFileLines.addAll(ruleLines);
-                mergedFileLines.add("");
-            }
-            mergedFileLines.add(String.format(END_INCLUDED_FILE_COMMENT_TEMPLATE, file.getName()));
-            System.out.println(" - merged " + ruleLinesList1.size() + " rules");
-        }
+        mergeFileIntoLinesExcluding(file, mergedFileLines, Collections.emptyList());
     }
 
     /**
-     * Same as {@link #mergeFileIntoLines(File, List)}, but skips rule blocks whose name is in
+     * Merges the rule blocks of the file into the lines, but skips rule blocks whose name is in
      * {@code excludedRuleNames} (used by the nextgen overlay to omit rules it redefines, since those are
      * already inlined separately from the nextgen source file(s)).
      */
     private static void mergeFileIntoLinesExcluding(File file, List<String> mergedFileLines, List<String> excludedRuleNames) throws IOException {
         try (InputStream is1 = Files.newInputStream(file.toPath())) { //NOPMD //NOSONAR - suppressed BufferFilesNewStream - IOUtils.readLines already buffers
-            System.out.print(String.format("INFO: processing '%s' (excluding %d nextgen-overridden rule(s))", file.getName(), excludedRuleNames.size()));
+            System.out.printf("INFO: processing '%s'", file.getName());
+            if (!excludedRuleNames.isEmpty()) {
+                System.out.printf(" (excluding %d nextgen-overridden rule(s))", excludedRuleNames.size());
+            }
             List<String> file1Lines = IOUtils.readLines(is1, Charset.defaultCharset()); // uses a BufferedReader
 
             List<List<String>> ruleLinesList1 = parseSortIntoRuleLinesList(file1Lines);
