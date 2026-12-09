@@ -1044,4 +1044,102 @@ fun good(): ThreadPoolTaskExecutor {
         ]]></example>
     </rule>
 
+    <rule name="HttpClientBuilderWithoutPoolSize"
+          language="kotlin"
+          message="HttpClient builder connection pool is not configured."
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          externalInfoUrl="${doc_root}/JavaCodePerformance.md#ibi03">
+        <description>
+            Nextgen: uses Kotlin type-resolution XPath functions, requires PMD >= 7.28.0. Replaces the rule with the same name of the standard ruleset.
+            Problem: when the [default max connections per route] external calls are being made to the same host,
+            the next thread requesting a connection to that host must wait for a free connection.
+            For Apache HttpClient v4, this default = 2 and for v5 this default = 5, often too low.
+            Max total connections are 20 and 25 respectively.&#13;
+            Solution: HttpClients should explicitly define the number of connections per route. If only one route is
+            used, make the max number of connections equal to conn per route.
+            Solution:
+            1. use setConnectionManager and call setMaxTotal and setDefaultMaxPerRoute on that connection manager, or
+            2. use no ConnectionManager, call setMaxConnTotal and setMaxConnPerRoute on the client directly (v4 only).
+            (jpinpoint-rules)
+        </description>
+        <priority>2</priority>
+        <properties>
+            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: Creations of an Apache HttpClient (v4 and v5) and of its connection manager without pool sizes. Types are resolved, so imports, aliases and
+   fully qualified names work and a same named class of the own code is not matched.
+   matchesSig on a call chain matches when a call of the chain has the signature, so for a manager only the innermost matching expression is reported,
+   not the client chain that has it as an argument. :)
+(
+(: 1. a client (builder) without a connection manager and without both sizes set on the client builder (v4 only, v5 has no such setters), in the same function :)
+let $clients := //PostfixUnaryExpression[
+      pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClients#custom()')
+      or pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.classic.HttpClients#custom()')
+      or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClients#custom()')
+      or pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.async.HttpAsyncClients#custom()')
+      or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#create()')
+      or pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.classic.HttpClientBuilder#create()')
+      or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#create()')
+      or pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.async.HttpAsyncClientBuilder#create()')
+    ]
+return $clients[
+  ancestor::FunctionDeclaration[1][
+    not(.//PostfixUnaryExpression[pmd-kotlin:matchesSig('_#setConnectionManager(*)')])
+    and not(
+      .//PostfixUnaryExpression[
+          pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setMaxConnTotal(*)')
+          or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setMaxConnTotal(*)')
+      ]
+      and .//PostfixUnaryExpression[
+          pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setMaxConnPerRoute(*)')
+          or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setMaxConnPerRoute(*)')
+      ]
+    )
+  ]
+]
+)
+|
+(
+(: 2. a connection manager, or its builder, without both sizes, in the same function or in a function it is related to :)
+(: functions that set both sizes, on the manager or on the manager builder, computed once :)
+let $allSizeFns := //FunctionDeclaration[
+          (.//PostfixUnaryExpression[pmd-kotlin:matchesSig('_#setMaxTotal(*)')] and .//PostfixUnaryExpression[pmd-kotlin:matchesSig('_#setDefaultMaxPerRoute(*)')])
+          or (.//PostfixUnaryExpression[pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder#setMaxConnTotal(*)')] and .//PostfixUnaryExpression[pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder#setMaxConnPerRoute(*)')])
+          or (.//PostfixUnaryExpression[pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder#setMaxConnTotal(*)')] and .//PostfixUnaryExpression[pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder#setMaxConnPerRoute(*)')])
+        ],
+    $managers := //PostfixUnaryExpression[
+      pmd-kotlin:matchesSig('org.apache.http.impl.conn.PoolingHttpClientConnectionManager#<init>(*)')
+      or pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager#<init>(*)')
+      or pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager#<init>(*)')
+      or pmd-kotlin:matchesSig('org.apache.http.impl.nio.conn.PoolingNHttpClientConnectionManager#<init>(*)')
+      or pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder#create()')
+      or pmd-kotlin:matchesSig('org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder#create()')
+    ]
+return $managers[empty(.//PostfixUnaryExpression intersect $managers)][
+  ancestor::FunctionDeclaration[1][
+    let $f := .,
+        $classBody := ancestor::ClassBody[1],
+        (: names of the functions this function calls without receiver :)
+        $called := .//PostfixUnaryExpression[PostfixUnarySuffix/CallSuffix and not(PostfixUnarySuffix/NavigationSuffix)]/PrimaryExpression/SimpleIdentifier/*/@Text,
+        (: functions of the same class that set both sizes, on the manager or on the manager builder :)
+        $sizeFns := $allSizeFns[ancestor::ClassBody[1] is $classBody]
+    return
+      (: no sizes in this function itself, and not in a function that calls this one or that is called by this one, that may be a helper :)
+      not($sizeFns[. is $f])
+      and not($sizeFns[@Identifier = $called
+                       or .//PostfixUnaryExpression[PostfixUnarySuffix/CallSuffix and not(PostfixUnarySuffix/NavigationSuffix)]/PrimaryExpression/SimpleIdentifier/*/@Text = $f/@Identifier])
+  ]
+]
+)
+                ]]></value>
+            </property>
+        </properties>
+        <example><![CDATA[
+fun bad(): HttpClient =
+    HttpClientBuilder.create() // bad, missing setMaxConnPerRoute/setMaxConnTotal or setConnectionManager
+        .build()
+]]></example>
+    </rule>
+
 </ruleset>

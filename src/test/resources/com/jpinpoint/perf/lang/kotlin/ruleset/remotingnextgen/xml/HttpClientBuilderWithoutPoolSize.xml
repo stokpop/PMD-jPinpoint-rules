@@ -1,0 +1,639 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>violation: v4 client builder created without pool sizes or connection manager</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.http.client.HttpClient
+import org.apache.http.impl.client.HttpClientBuilder
+
+class Bad {
+    fun bad(conMgr: Any?): HttpClient {
+        return HttpClientBuilder.create() // bad, missing setMaxConnPerRoute and setMaxConnTotal
+            .build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: v4 client builder with connection manager</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.http.client.HttpClient
+import org.apache.http.conn.HttpClientConnectionManager
+import org.apache.http.impl.client.HttpClientBuilder
+
+class Good {
+    fun good(conMgr: HttpClientConnectionManager): HttpClient {
+        return HttpClientBuilder.create()
+            .setConnectionManager(conMgr) // delegated to conMgr
+            .build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: v4 client builder with pool sizes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.http.client.HttpClient
+import org.apache.http.impl.client.HttpClients
+
+class Good2 {
+    fun good(): HttpClient {
+        return HttpClients.custom()
+            .setMaxConnPerRoute(20)
+            .setMaxConnTotal(50)
+            .build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: v4 HttpClients.custom() stored in a local without sizes</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.http.impl.client.CloseableHttpClient
+import org.apache.http.impl.client.HttpClients
+
+internal class Bad2 {
+    fun bad(): CloseableHttpClient {
+        val httpClientBuilder = HttpClients.custom() // bad
+        return httpClientBuilder.build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: v4 manager without sizes</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.http.impl.conn.PoolingHttpClientConnectionManager
+
+class BadMgr {
+    fun connectionManager(): PoolingHttpClientConnectionManager {
+        val cm = PoolingHttpClientConnectionManager() // bad
+        return cm
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: v4 manager with sizes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.http.impl.conn.PoolingHttpClientConnectionManager
+
+class GoodMgr {
+    fun connectionManager(): PoolingHttpClientConnectionManager {
+        val cm = PoolingHttpClientConnectionManager()
+        cm.setMaxTotal(100)
+        cm.setDefaultMaxPerRoute(50)
+        return cm
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: v5 async manager without sizes</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager
+
+class BadMgr5Async {
+    fun connectionManager(): PoolingAsyncClientConnectionManager {
+        val cm = PoolingAsyncClientConnectionManager() // bad
+        return cm
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: v5 async manager with sizes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManager
+
+class GoodMgr5Async {
+    fun connectionManager(): PoolingAsyncClientConnectionManager {
+        val cm = PoolingAsyncClientConnectionManager()
+        cm.setMaxTotal(100)
+        cm.setDefaultMaxPerRoute(50)
+        return cm
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: sizes set by the calling function on the manager created in a helper</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient
+import org.apache.hc.client5.http.impl.classic.HttpClients
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+
+class AppConfig {
+    fun httpClient(): CloseableHttpClient {
+        val connectionManager = createConnectionManager()
+        connectionManager.setMaxTotal(100)
+        connectionManager.setDefaultMaxPerRoute(50)
+        return HttpClients.custom().setConnectionManager(connectionManager).build()
+    }
+
+    private fun createConnectionManager(): PoolingHttpClientConnectionManager {
+        return PoolingHttpClientConnectionManagerBuilder.create().build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: sizes set on the manager builder directly</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient
+import org.apache.hc.client5.http.impl.classic.HttpClients
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+
+class AppConfigBuilderDirectSizes {
+    fun httpClient(): CloseableHttpClient {
+        val connectionManager = createConnectionManager()
+        return HttpClients.custom().setConnectionManager(connectionManager).build()
+    }
+
+    private fun createConnectionManager(): PoolingHttpClientConnectionManager {
+        return PoolingHttpClientConnectionManagerBuilder.create()
+            .setMaxConnPerRoute(10)
+            .setMaxConnTotal(50)
+            .build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: manager builder without sizes, type inferred</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>11</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+class Bad {
+    fun connectionManager(connectionConfig: ConnectionConfig) {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder // bad, missing setMaxConnPerRoute and setMaxConnTotal
+                .create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: manager builder with sizes, type inferred</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+class Good {
+    fun connectionManager(connectionConfig: ConnectionConfig) {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder
+                .create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .setMaxConnPerRoute(5)
+                .setMaxConnTotal(25)
+                .build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: only one of the sizes set on the manager builder</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,16</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+class Bad {
+    fun onlyPerRoute() =
+        PoolingHttpClientConnectionManagerBuilder // bad, setMaxConnTotal missing
+            .create()
+            .setMaxConnPerRoute(5)
+            .build()
+
+    fun onlyTotal() =
+        PoolingHttpClientConnectionManagerBuilder // bad, setMaxConnPerRoute missing
+            .create()
+            .setMaxConnTotal(25)
+            .build()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>async manager builder: violation without sizes, no violation with sizes</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder
+
+class Async {
+    fun bad() =
+        PoolingAsyncClientConnectionManagerBuilder // bad
+            .create()
+            .build()
+
+    fun good() =
+        PoolingAsyncClientConnectionManagerBuilder
+            .create()
+            .setMaxConnPerRoute(5)
+            .setMaxConnTotal(25)
+            .build()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: @Bean methods returning the interface type, both without sizes</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>13,22</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration
+class Config {
+    @Bean
+    fun first(connectionConfig: ConnectionConfig): HttpClientConnectionManager {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder // bad
+                .create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .build()
+        return connectionManager
+    }
+
+    @Bean
+    fun second(connectionConfig: ConnectionConfig): HttpClientConnectionManager {
+        return PoolingHttpClientConnectionManagerBuilder // bad
+            .create()
+            .setDefaultConnectionConfig(connectionConfig)
+            .build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a @Bean method without sizes is not exempted by another @Bean method that sets them</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>13</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration
+class TwoBeans {
+    @Bean
+    fun missing(connectionConfig: ConnectionConfig): PoolingHttpClientConnectionManager {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder // bad
+                .create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .build()
+        return connectionManager
+    }
+
+    @Bean
+    fun present(connectionConfig: ConnectionConfig): PoolingHttpClientConnectionManager {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder
+                .create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .setMaxConnPerRoute(5)
+                .setMaxConnTotal(25)
+                .build()
+        return connectionManager
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: a @Bean method that calls a helper that sets the sizes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration
+class HelperSetsSizes {
+    @Bean
+    fun connectionManager(): PoolingHttpClientConnectionManager {
+        return configure(PoolingHttpClientConnectionManagerBuilder.create())
+    }
+
+    private fun configure(builder: PoolingHttpClientConnectionManagerBuilder): PoolingHttpClientConnectionManager {
+        return builder.setMaxConnPerRoute(5).setMaxConnTotal(25).build()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: a helper creates the builder, the calling function sets the sizes on it</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+class CallerSetsSizes {
+    fun connectionManager(): HttpClientConnectionManager {
+        val builder = newBuilder()
+        return builder.setMaxConnPerRoute(5).setMaxConnTotal(25).build()
+    }
+
+    private fun newBuilder() = PoolingHttpClientConnectionManagerBuilder.create()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a function that sets the sizes in another class does not exempt</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>12</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+
+class Other {
+    fun helper() =
+        PoolingHttpClientConnectionManagerBuilder.create().setMaxConnPerRoute(5).setMaxConnTotal(25).build()
+}
+
+class Missing {
+    fun helper() {}
+
+    fun connectionManager() {
+        PoolingHttpClientConnectionManagerBuilder // bad
+            .create()
+            .build()
+        helper()
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: a same named class of the own code is not the HttpClient class</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+object HttpClients {
+    fun custom() = 1
+}
+
+class HttpClientBuilder {
+    companion object {
+        fun create() = HttpClientBuilder()
+    }
+}
+
+class Own {
+    fun a() = HttpClients.custom()
+    fun b() = HttpClientBuilder.create()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: import alias and fully qualified name</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>5,10</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder as PoolBuilder
+
+class Names {
+    fun alias() =
+        PoolBuilder // bad
+            .create()
+            .build()
+
+    fun qualified() =
+        org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder // bad
+            .create()
+            .build()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: sizes on the manager builder do not count for the client builder of the same function</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient
+import org.apache.hc.client5.http.impl.classic.HttpClients
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+
+class Both {
+    fun client(): CloseableHttpClient {
+        val cm = PoolingHttpClientConnectionManagerBuilder.create().setMaxConnPerRoute(5).setMaxConnTotal(25).build()
+        return HttpClients.custom().build() // bad, no connection manager set on this client
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>v5 client: violation without connection manager, no violation with</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,9</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder
+import org.apache.hc.client5.http.impl.classic.HttpClients
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+
+class V5 {
+    fun bad(): CloseableHttpClient = HttpClients.custom().build() // bad
+
+    fun bad2(): CloseableHttpClient = HttpClientBuilder.create().build() // bad
+
+    fun good(cm: HttpClientConnectionManager): CloseableHttpClient = HttpClients.custom().setConnectionManager(cm).build()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>v5 async client builder: violation without connection manager, no violation with</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.async.CloseableHttpAsyncClient
+import org.apache.hc.client5.http.impl.async.HttpAsyncClientBuilder
+import org.apache.hc.client5.http.nio.AsyncClientConnectionManager
+
+class V5Async {
+    fun bad(): CloseableHttpAsyncClient = HttpAsyncClientBuilder.create().build() // bad
+
+    fun good(cm: AsyncClientConnectionManager): CloseableHttpAsyncClient = HttpAsyncClientBuilder.create().setConnectionManager(cm).build()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a manager builder nested in the client chain is reported once, on its own</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient
+import org.apache.hc.client5.http.impl.classic.HttpClients
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+
+class Nested {
+    fun client(): CloseableHttpClient =
+        HttpClients.custom()
+            .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create().build()) // bad
+            .build()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a client builder nested in a manager chain argument is reported once</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.classic.HttpClients
+
+class Nested2 {
+    fun client(): Any =
+        listOf(
+            HttpClients.custom().build() // bad
+        )
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>v4 async client: HttpAsyncClients.custom() and HttpAsyncClientBuilder.create() without sizes, with sizes and with connection manager</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>7,9,15</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.http.conn.routing.HttpRoute
+import org.apache.http.impl.nio.client.HttpAsyncClientBuilder
+import org.apache.http.impl.nio.client.HttpAsyncClients
+import org.apache.http.nio.conn.NHttpClientConnectionManager
+
+class V4Async {
+    fun bad1() = HttpAsyncClients.custom().build() // bad
+
+    fun bad2() = HttpAsyncClientBuilder.create().build() // bad
+
+    fun good1() = HttpAsyncClients.custom().setMaxConnTotal(50).setMaxConnPerRoute(20).build()
+
+    fun good2(cm: NHttpClientConnectionManager) = HttpAsyncClientBuilder.create().setConnectionManager(cm).build()
+
+    fun onlyTotal() = HttpAsyncClients.custom().setMaxConnTotal(50).build() // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>v5 async client: HttpAsyncClients.custom() without connection manager</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.async.HttpAsyncClients
+import org.apache.hc.client5.http.nio.AsyncClientConnectionManager
+
+class V5AsyncCustom {
+    fun bad() = HttpAsyncClients.custom().build() // bad
+
+    fun good(cm: AsyncClientConnectionManager) = HttpAsyncClients.custom().setConnectionManager(cm).build()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>manager constructors: v5 classic and v4 async without sizes, with sizes</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>6,8</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.http.impl.nio.conn.PoolingNHttpClientConnectionManager
+import org.apache.http.nio.reactor.ConnectingIOReactor
+
+class Managers {
+    fun bad5() = PoolingHttpClientConnectionManager() // bad
+
+    fun badNio(reactor: ConnectingIOReactor) = PoolingNHttpClientConnectionManager(reactor) // bad
+
+    fun good5(): PoolingHttpClientConnectionManager {
+        val cm = PoolingHttpClientConnectionManager()
+        cm.setMaxTotal(10)
+        cm.setDefaultMaxPerRoute(5)
+        return cm
+    }
+
+    fun goodNio(reactor: ConnectingIOReactor): PoolingNHttpClientConnectionManager {
+        val cm = PoolingNHttpClientConnectionManager(reactor)
+        cm.setMaxTotal(10)
+        cm.setDefaultMaxPerRoute(5)
+        return cm
+    }
+}
+        ]]></code>
+    </test-code>
+
+</test-data>
