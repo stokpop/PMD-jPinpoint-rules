@@ -817,7 +817,7 @@ class Bad(private val id: String) {
   let $cls := .,
       (: functions of this class (not of nested classes) with an annotation that works through a proxy, except Transactional :)
       $proxied := ClassBody//FunctionDeclaration[
-        ancestor::ClassDeclaration[1] is $cls
+        ancestor::*[self::ClassDeclaration or self::ObjectDeclaration or self::CompanionObject or self::ObjectLiteral][1] is $cls
         and (
           pmd-kotlin:hasAnnotation('org.springframework.scheduling.annotation.Async')
           or pmd-kotlin:hasAnnotation('org.springframework.cache.annotation.Cacheable')
@@ -839,33 +839,38 @@ class Bad(private val id: String) {
           or pmd-kotlin:hasAnnotation('org.springframework.resilience.annotation.Retryable')
           or pmd-kotlin:hasAnnotation('org.springframework.resilience.annotation.ConcurrencyLimit')
         )
-      ] ! concat(@Identifier, '/', count(FunctionValueParameters//FunctionValueParameter)),
+      ] ! concat(@Identifier, '/', count(FunctionValueParameters//FunctionValueParameter), if (FunctionValueParameters//FunctionValueParameter[ParameterModifiers//T-VARARG]) then '+' else ''),
       (: Transactional functions: no problem when the caller is transactional already, also by its class, unless the function has settings :)
       $txPlain := ClassBody//FunctionDeclaration[
-        ancestor::ClassDeclaration[1] is $cls
+        ancestor::*[self::ClassDeclaration or self::ObjectDeclaration or self::CompanionObject or self::ObjectLiteral][1] is $cls
         and (pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional'))
-      ] ! concat(@Identifier, '/', count(FunctionValueParameters//FunctionValueParameter)),
+      ] ! concat(@Identifier, '/', count(FunctionValueParameters//FunctionValueParameter), if (FunctionValueParameters//FunctionValueParameter[ParameterModifiers//T-VARARG]) then '+' else ''),
       (: Transactional functions with settings like REQUIRES_NEW: ignored by the self-invocation, always reported :)
       $txSettings := ClassBody//FunctionDeclaration[
-        ancestor::ClassDeclaration[1] is $cls
+        ancestor::*[self::ClassDeclaration or self::ObjectDeclaration or self::CompanionObject or self::ObjectLiteral][1] is $cls
         and (pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional'))
         and Modifiers//Annotation//ValueArgument
-      ] ! concat(@Identifier, '/', count(FunctionValueParameters//FunctionValueParameter))
+      ] ! concat(@Identifier, '/', count(FunctionValueParameters//FunctionValueParameter), if (FunctionValueParameters//FunctionValueParameter[ParameterModifiers//T-VARARG]) then '+' else '')
   return $cls//PostfixUnaryExpression[
-    (: the nearest class: calls in a nested class that is not a bean are not reported :)
-    ancestor::ClassDeclaration[1] is $cls
+    (: the nearest class, object, companion object or object expression: calls in a nested one are not reported :)
+    ancestor::*[self::ClassDeclaration or self::ObjectDeclaration or self::CompanionObject or self::ObjectLiteral][1] is $cls
     and PostfixUnarySuffix/CallSuffix
     and (
       let $name := if (PostfixUnarySuffix/NavigationSuffix)
-                   then (if (PrimaryExpression/ThisExpression and count(PostfixUnarySuffix/NavigationSuffix) = 1)
+                   then (if (PrimaryExpression/ThisExpression[not(T-THIS_AT) or T-THIS_AT/@Text = concat('this@', $cls/@Identifier)] and count(PostfixUnarySuffix/NavigationSuffix) = 1)
                          then PostfixUnarySuffix/NavigationSuffix/SimpleIdentifier/*/@Text else ())
                    else PrimaryExpression/SimpleIdentifier/*/@Text,
           $argc := count(PostfixUnarySuffix/CallSuffix/ValueArguments/ValueArgument)
       return exists($name)
-        and (let $key := concat($name, '/', $argc) return
-             $key = ($proxied, $txSettings)
-             or ($key = $txPlain
-                 and not(exists((ancestor::FunctionDeclaration[1] | $cls)[(pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional'))]))))
+        (: keys of the call: name/number of arguments, and for a vararg function (key name/number of parameters+) every number of parameters up to arguments + 1 :)
+        and (let $keys := (concat($name, '/', $argc), (1 to $argc + 1) ! concat($name, '/', ., '+')) return
+             $keys = ($proxied, $txSettings)
+             or ($keys = $txPlain
+                 (: transactional already: by the calling function or its class, but not from an init block or secondary constructor (no calling function),
+                         those do not open a transaction, and not from a PostConstruct function, there is no transaction yet :)
+                 and not(let $m := ancestor::FunctionDeclaration[1]
+                         return exists($m) and not($m[pmd-kotlin:hasAnnotation('jakarta.annotation.PostConstruct') or pmd-kotlin:hasAnnotation('javax.annotation.PostConstruct')])
+                         and exists(($m | $cls)[(pmd-kotlin:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-kotlin:hasAnnotation('jakarta.transaction.Transactional'))]))))
     )
   ]
 )

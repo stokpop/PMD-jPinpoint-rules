@@ -569,4 +569,248 @@ open class Foo {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>good: calls within a companion object, nested object or object expression are not calls to a function of the bean</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    @Async open fun run() {}
+
+    companion object {
+        fun x() { run() }
+        fun run() {}
+    }
+
+    object O {
+        fun x() { run() }
+        fun run() {}
+    }
+
+    fun y() {
+        val r = object : Any() {
+            fun x() { run() }
+            fun run() {}
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>labeled this: only this of the bean itself counts, not the this of an outer class</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>13,14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+@Service
+open class Outer {
+    open fun run() {}
+
+    @Service
+    inner class Inner {
+        @Async open fun run() {}
+
+        fun a() { this@Outer.run() }
+        fun b() { this@Inner.run() } // bad
+        fun c() { this.run() } // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>transactional class: a secondary constructor or init block does not open a transaction, so a call from there is reported</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>8,12</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+@Transactional
+open class Foo() {
+    constructor(x: Int) : this() {
+        plain() // bad
+    }
+
+    init {
+        plain() // bad
+    }
+
+    fun a() {
+        plain()
+    }
+
+    @Transactional
+    open fun plain() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a PostConstruct function has no transaction yet: its calls are reported also in a transactional class or function</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,16</expected-linenumbers>
+        <code><![CDATA[
+import jakarta.annotation.PostConstruct
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+@Transactional
+open class Foo {
+    @PostConstruct
+    fun init() {
+        plain() // bad
+    }
+
+    @Transactional
+    @javax.annotation.PostConstruct
+    fun init2() {
+        plain() // bad
+    }
+
+    fun a() {
+        plain()
+    }
+
+    @Transactional
+    open fun plain() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>vararg: a call with no, one or more arguments to a vararg function is a call to it</description>
+        <expected-problems>5</expected-problems>
+        <expected-linenumbers>7,8,9,10,11</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    fun a() {
+        send() // bad
+        send("x") // bad
+        send("a", "b") // bad
+        first("a") // bad
+        first("a", "b") // bad
+    }
+
+    @Async open fun send(vararg values: String) {}
+    @Async open fun first(head: String, vararg tail: String) {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>vararg: transactional vararg functions, plain from a transactional caller and with settings</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>10,11,15,16</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    @Transactional
+    open fun a() {
+        plain()
+        plain("a", "b")
+        settings() // bad
+        settings("a", "b") // bad
+    }
+
+    fun notTransactional() {
+        plain() // bad
+        plain("a", "b") // bad
+    }
+
+    @Transactional open fun plain(vararg values: String) {}
+    @Transactional(readOnly = true) open fun settings(vararg values: String) {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>vararg: fewer arguments than the fixed parameters is no call to the vararg function</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    fun a() {
+        first()
+    }
+
+    @Async open fun first(head: String, vararg tail: String) {}
+    open fun first() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>empty parentheses: @Transactional() has no settings, a value or attribute is a setting</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>9,13</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+open class Foo {
+    @Transactional
+    open fun a() {
+        empty()
+        manager() // bad
+    }
+
+    fun b() {
+        empty() // bad
+    }
+
+    @Transactional()
+    open fun empty() {}
+
+    @Transactional("txManager")
+    open fun manager() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: an annotated function of the same name only in a companion object or nested object is not the called function</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async
+import org.springframework.stereotype.Service
+
+@Service
+open class Foo {
+    fun a() { run() }
+
+    fun run() {}
+
+    companion object {
+        @Async
+        fun run() {}
+    }
+
+    object O {
+        @Async
+        fun run() {}
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
