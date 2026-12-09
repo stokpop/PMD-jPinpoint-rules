@@ -181,4 +181,358 @@ class AppConfigBuilderDirectSizes {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: connection manager built with PoolingHttpClientConnectionManagerBuilder without sizes, type inferred</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactory
+
+class Bad {
+    fun connectionManager(connectionConfig: ConnectionConfig, sslSocketFactory: SSLConnectionSocketFactory) {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder
+                .create() // bad, missing setMaxConnPerRoute and setMaxConnTotal
+                .setDefaultConnectionConfig(connectionConfig)
+                .setSSLSocketFactory(sslSocketFactory)
+                .build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: connection manager built with PoolingHttpClientConnectionManagerBuilder with sizes, type inferred</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactory
+
+class Good {
+    fun connectionManager(connectionConfig: ConnectionConfig, sslSocketFactory: SSLConnectionSocketFactory) {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder
+                .create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .setMaxConnPerRoute(5)
+                .setMaxConnTotal(25)
+                .setSSLSocketFactory(sslSocketFactory)
+                .build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: only one of the sizes set on the manager builder</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>6,12</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+
+class Bad {
+    fun onlyPerRoute() =
+        PoolingHttpClientConnectionManagerBuilder
+            .create() // bad, setMaxConnTotal missing
+            .setMaxConnPerRoute(5)
+            .build()
+
+    fun onlyTotal() =
+        PoolingHttpClientConnectionManagerBuilder
+            .create() // bad, setMaxConnPerRoute missing
+            .setMaxConnTotal(25)
+            .build()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>async manager builder: violation without sizes, no violation with sizes</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder
+
+class Async {
+    fun bad() =
+        PoolingAsyncClientConnectionManagerBuilder
+            .create() // bad
+            .build()
+
+    fun good() =
+        PoolingAsyncClientConnectionManagerBuilder
+            .create()
+            .setMaxConnPerRoute(5)
+            .setMaxConnTotal(25)
+            .build()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: a @Bean method without sizes is not exempted by another @Bean method in the same class that sets them</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration
+class TwoBeans {
+    @Bean
+    fun missing(connectionConfig: ConnectionConfig): PoolingHttpClientConnectionManager { // bad
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder
+                .create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .build()
+        return connectionManager
+    }
+
+    @Bean
+    fun present(connectionConfig: ConnectionConfig): PoolingHttpClientConnectionManager {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder
+                .create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .setMaxConnPerRoute(5)
+                .setMaxConnTotal(25)
+                .build()
+        return connectionManager
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: both @Bean methods without sizes</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,15</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration
+class TwoBeansMissing {
+    @Bean
+    fun first(): PoolingHttpClientConnectionManager { // bad
+        return PoolingHttpClientConnectionManagerBuilder.create().build()
+    }
+
+    @Bean
+    fun second(): PoolingHttpClientConnectionManager { // bad
+        return PoolingHttpClientConnectionManagerBuilder.create().build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: connection manager builder with inferred type, also next to a @Bean method that sets the sizes</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>12</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration
+class InferredType {
+    @Bean
+    fun missing(connectionConfig: ConnectionConfig) =
+        PoolingHttpClientConnectionManagerBuilder
+            .create() // bad
+            .setDefaultConnectionConfig(connectionConfig)
+            .build()
+
+    @Bean
+    fun present() =
+        PoolingHttpClientConnectionManagerBuilder
+            .create()
+            .setMaxConnPerRoute(5)
+            .setMaxConnTotal(25)
+            .build()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: a @Bean method that calls a helper that sets the sizes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration
+class HelperSetsSizes {
+    @Bean
+    fun connectionManager(): PoolingHttpClientConnectionManager {
+        return configure(PoolingHttpClientConnectionManagerBuilder.create())
+    }
+
+    private fun configure(builder: PoolingHttpClientConnectionManagerBuilder): PoolingHttpClientConnectionManager {
+        return builder.setMaxConnPerRoute(5).setMaxConnTotal(25).build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: connection manager builder without sizes, type inferred, in a plain class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>11</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+class Plain {
+    fun connectionManager(connectionConfig: ConnectionConfig) {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder
+                .create() // bad
+                .setDefaultConnectionConfig(connectionConfig)
+                .build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: @Bean methods returning the HttpClientConnectionManager interface, built with the builder without sizes</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>13,22</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+@Configuration
+class Config {
+    @Bean
+    fun first(connectionConfig: ConnectionConfig): HttpClientConnectionManager {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder
+                .create() // bad
+                .setDefaultConnectionConfig(connectionConfig)
+                .build()
+        return connectionManager
+    }
+
+    @Bean
+    fun second(connectionConfig: ConnectionConfig): HttpClientConnectionManager {
+        return PoolingHttpClientConnectionManagerBuilder
+            .create() // bad
+            .setDefaultConnectionConfig(connectionConfig)
+            .build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: a manager builder with inferred type is created in a helper that is called by a function that sets the sizes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+
+class CallerSetsSizes {
+    fun connectionManager(): HttpClientConnectionManager {
+        val builder: PoolingHttpClientConnectionManagerBuilder = newBuilder()
+        return builder.setMaxConnPerRoute(5).setMaxConnTotal(25).build()
+    }
+
+    private fun newBuilder() = PoolingHttpClientConnectionManagerBuilder.create()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: a manager builder with inferred type is passed to a helper that sets the sizes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+
+class HelperSetsSizes {
+    fun connectionManager() = configure(PoolingHttpClientConnectionManagerBuilder.create())
+
+    private fun configure(builder: PoolingHttpClientConnectionManagerBuilder): HttpClientConnectionManager {
+        return builder.setMaxConnPerRoute(5).setMaxConnTotal(25).build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: a function that sets the sizes in another class does not exempt</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>13</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+
+class Other {
+    fun connectionManager() =
+        PoolingHttpClientConnectionManagerBuilder.create().setMaxConnPerRoute(5).setMaxConnTotal(25).build()
+}
+
+class Missing {
+    fun connectionManager() =
+        PoolingHttpClientConnectionManagerBuilder
+            .create() // bad
+            .build()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: only one of the sizes set, manager with declared type</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.io.HttpClientConnectionManager
+
+class OneSize {
+    fun onlyTotal(): PoolingHttpClientConnectionManager { // bad
+        return PoolingHttpClientConnectionManagerBuilder.create().setMaxConnTotal(25).build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: a called function of that name in another class is not a helper of this class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>13</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+
+class Other {
+    fun helper() =
+        PoolingHttpClientConnectionManagerBuilder.create().setMaxConnPerRoute(5).setMaxConnTotal(25).build()
+}
+
+class Missing {
+    fun helper() {}
+
+    fun connectionManager() {
+        PoolingHttpClientConnectionManagerBuilder
+            .create() // bad
+            .build()
+        helper()
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>

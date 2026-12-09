@@ -821,6 +821,7 @@ class GoodKotlinMdc {
             Solution:
             1. use setConnectionManager and call setMaxTotal and setDefaultMaxPerRoute on that connection manager, or
             2. use no ConnectionManager, call setMaxConnTotal and setMaxConnPerRoute on the client directly (v4 only).
+            Also checked: a connection manager built with PoolingHttpClientConnectionManagerBuilder or PoolingAsyncClientConnectionManagerBuilder (v5) needs setMaxConnTotal and setMaxConnPerRoute in the same function.
             (jpinpoint-rules)
         (jpinpoint-rules)</description>
         <priority>2</priority>
@@ -867,21 +868,53 @@ class GoodKotlinMdc {
 //FunctionDeclaration//TypeReference//SimpleIdentifier/T-Identifier[@Text='PoolingHttpClientConnectionManager' or @Text='PoolingAsyncClientConnectionManager']
 [
   ancestor::FunctionDeclaration[
-    not(
-      (.//SimpleIdentifier/T-Identifier[@Text='setMaxTotal'] and .//SimpleIdentifier/T-Identifier[@Text='setDefaultMaxPerRoute'])
-      or (
-        (.//SimpleIdentifier/T-Identifier[@Text='setMaxConnTotal'] and .//SimpleIdentifier/T-Identifier[@Text='setMaxConnPerRoute'])
-        and .//SimpleIdentifier/T-Identifier[@Text='PoolingHttpClientConnectionManagerBuilder']
-      )
-    )
-    and not(
-      ancestor::ClassBody//FunctionDeclaration[
-        (.//SimpleIdentifier/T-Identifier[@Text='setMaxTotal'] and .//SimpleIdentifier/T-Identifier[@Text='setDefaultMaxPerRoute'])
-        or (
-          (.//SimpleIdentifier/T-Identifier[@Text='setMaxConnTotal'] and .//SimpleIdentifier/T-Identifier[@Text='setMaxConnPerRoute'])
-          and .//SimpleIdentifier/T-Identifier[@Text='PoolingHttpClientConnectionManagerBuilder']
-        )
-      ]
+    let $f := .,
+        (: names of the functions this function calls without receiver :)
+        $called := .//PostfixUnaryExpression[PostfixUnarySuffix/CallSuffix and not(PostfixUnarySuffix/NavigationSuffix)]/PrimaryExpression/SimpleIdentifier/*/@Text,
+        (: functions of the same class that set both sizes :)
+        $sizeFns := ancestor::ClassBody[1]//FunctionDeclaration[
+          (.//SimpleIdentifier/T-Identifier[@Text='setMaxTotal'] and .//SimpleIdentifier/T-Identifier[@Text='setDefaultMaxPerRoute'])
+          or (
+            (.//SimpleIdentifier/T-Identifier[@Text='setMaxConnTotal'] and .//SimpleIdentifier/T-Identifier[@Text='setMaxConnPerRoute'])
+            and .//SimpleIdentifier/T-Identifier[@Text='PoolingHttpClientConnectionManagerBuilder' or @Text='PoolingAsyncClientConnectionManagerBuilder']
+          )
+        ]
+    return
+      (: no sizes in this function itself, and not in a function that calls this one or that is called by this one, that may be a helper :)
+      not($sizeFns[. is $f])
+      and not($sizeFns[@Identifier = $called
+                       or .//PostfixUnaryExpression[PostfixUnarySuffix/CallSuffix and not(PostfixUnarySuffix/NavigationSuffix)]/PrimaryExpression/SimpleIdentifier/*/@Text = $f/@Identifier])
+  ]
+]
+|
+//ImportHeader[
+  (.//T-Identifier[@Text='org'] and .//T-Identifier[@Text='apache'] and .//T-Identifier[@Text='http'])
+  or
+  (.//T-Identifier[@Text='org'] and .//T-Identifier[@Text='apache'] and .//T-Identifier[@Text='hc'] and .//T-Identifier[@Text='client5'])
+][1]/ancestor::KotlinFile
+//PostfixUnarySuffix//SimpleIdentifier/T-Identifier[
+  @Text='create' and ancestor::PostfixUnaryExpression/PrimaryExpression/SimpleIdentifier/T-Identifier[@Text='PoolingHttpClientConnectionManagerBuilder' or @Text='PoolingAsyncClientConnectionManagerBuilder']
+][
+  ancestor::FunctionDeclaration[
+    (: a declared manager type is checked by the part above, report once :)
+    not(.//TypeReference//SimpleIdentifier/T-Identifier[@Text='PoolingHttpClientConnectionManager' or @Text='PoolingAsyncClientConnectionManager'])
+    and (
+      let $f := .,
+          (: names of the functions this function calls without receiver :)
+          $called := .//PostfixUnaryExpression[PostfixUnarySuffix/CallSuffix and not(PostfixUnarySuffix/NavigationSuffix)]/PrimaryExpression/SimpleIdentifier/*/@Text,
+          (: functions of the same class that set both sizes :)
+          $sizeFns := ancestor::ClassBody[1]//FunctionDeclaration[
+            (.//SimpleIdentifier/T-Identifier[@Text='setMaxTotal'] and .//SimpleIdentifier/T-Identifier[@Text='setDefaultMaxPerRoute'])
+            or (
+              (.//SimpleIdentifier/T-Identifier[@Text='setMaxConnTotal'] and .//SimpleIdentifier/T-Identifier[@Text='setMaxConnPerRoute'])
+              and .//SimpleIdentifier/T-Identifier[@Text='PoolingHttpClientConnectionManagerBuilder' or @Text='PoolingAsyncClientConnectionManagerBuilder']
+            )
+          ]
+      return
+        (: no sizes in this function itself, and not in a function that calls this one or that is called by this one, that may be a helper :)
+        not($sizeFns[. is $f])
+        and not($sizeFns[@Identifier = $called
+                         or .//PostfixUnaryExpression[PostfixUnarySuffix/CallSuffix and not(PostfixUnarySuffix/NavigationSuffix)]/PrimaryExpression/SimpleIdentifier/*/@Text = $f/@Identifier])
     )
   ]
 ]

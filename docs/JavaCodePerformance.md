@@ -98,6 +98,7 @@ private HttpAsyncClientBuilder createHttpClientConfigCallback(final HttpAsyncCli
 Note that class PoolingClientConnectionManager and several others are deprecated and [PoolingHttpClientConnectionManager](http://hc.apache.org/httpcomponents-client-ga/httpclient/apidocs/org/apache/http/impl/conn/PoolingHttpClientConnectionManager.html) is the one to use for synchronous calls and NHttpClientConnectionManager (e.g. by HttpAsyncClientBuilder) for asynchronous calls.
 
 **Rule name:** HttpClientBuilderWithoutPoolSize.
+**Note:** Kotlin: a connection manager built with `PoolingHttpClientConnectionManagerBuilder` or `PoolingAsyncClientConnectionManagerBuilder` (v5) needs `setMaxConnTotal` and `setMaxConnPerRoute` in the same function, also when the declared type is an interface like `HttpClientConnectionManager`, or inferred. Sizes set in another function of the same class only count when that function calls, or is called by, the function that creates the manager (a helper); a sibling `@Bean` method does not exempt another one. Functions are matched by name, so an overload or a same named function may give a false result. The rule is name based and applies to files that import Apache HttpClient.  
 
 **Pool size calculation**   
 The pool size should be large enough to handle peak load without blocking (waiting for a free connection), even when the service times are fairly high.
