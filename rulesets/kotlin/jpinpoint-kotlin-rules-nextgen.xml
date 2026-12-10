@@ -4782,31 +4782,52 @@ class Foo {
     <rule name="HttpClientBuilderPoolSettingsIgnored"
           class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
           language="kotlin"
-          message="HttpClient builder is used with a ConnectionManager and MaxConn settings on the client are ignored. Remove them."
+          message="HttpClient builder is used with a ConnectionManager and this setting on the client is ignored. Remove it or configure it on the connection manager."
           externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#ibi09">
-        <description>Problem: when setConnectionManager is used, pool settings must be configured on that connection manager.
-            Client level setMaxConnTotal and setMaxConnPerRoute calls are ignored.&#13;
-            Solution: either configure the pool sizes on the connection manager or omit setConnectionManager and configure
+        <description>Problem: when setConnectionManager is used, settings that only configure the default connection manager of the client builder are ignored:
+            the pool sizes (setMaxConnTotal, setMaxConnPerRoute), SSL (setSSLContext, setSSLSocketFactory, setSSLStrategy, setSSLHostnameVerifier), setDnsResolver,
+            setConnectionTimeToLive, setDefaultSocketConfig, setDefaultConnectionConfig and setDefaultIOReactorConfig. HttpClient 4 only, v5 has no such setters on the client builder.&#13;
+            Solution: either configure these settings on the connection manager or omit setConnectionManager and configure
             the client builder directly. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="correctness,jpinpoint-rule,resilience" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-//NavigationSuffix[
-    SimpleIdentifier/*/@Text = ('setMaxConnTotal', 'setMaxConnPerRoute')
-    and ancestor::FunctionBody[1][
-        .//PostfixUnaryExpression[
-            .//NavigationSuffix[SimpleIdentifier/*/@Text = 'setConnectionManager']
-            and (
-                pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setConnectionManager(*)')
-                or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClients#setConnectionManager(*)')
-                or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setConnectionManager(*)')
-                or PostfixUnarySuffix/NavigationSuffix/SimpleIdentifier/*/@Text = 'setConnectionManager'
-            )
-        ]
+(: Client settings of a v4 client builder that are ignored when the function also sets a connection manager on a client builder: sizes, SSL, DNS,
+   time to live, default socket and connection config and the IO reactor config. The builder only uses them to create its own default connection
+   manager, see HttpClientBuilder.build() and HttpAsyncClientBuilder.build(). v5 has none of these setters on the client builder.
+   Types are resolved, so settings of a connection manager builder are not reported and a same named class of the own code is not matched.
+   matchesSig on a call chain matches when a call of the chain has the signature, the ignored calls are then found by name in that chain. :)
+//PostfixUnaryExpression[
+    pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setMaxConnTotal(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setMaxConnPerRoute(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setSSLContext(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setSSLHostnameVerifier(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setHostnameVerifier(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setConnectionTimeToLive(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setDefaultConnectionConfig(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setSSLSocketFactory(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setDnsResolver(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setDefaultSocketConfig(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setMaxConnTotal(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setMaxConnPerRoute(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setSSLContext(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setSSLHostnameVerifier(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setHostnameVerifier(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setConnectionTimeToLive(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setDefaultConnectionConfig(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setSSLStrategy(*)')
+    or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setDefaultIOReactorConfig(*)')
+][
+  ancestor::FunctionBody[1][
+    .//PostfixUnaryExpression[
+        pmd-kotlin:matchesSig('org.apache.http.impl.client.HttpClientBuilder#setConnectionManager(*)')
+        or pmd-kotlin:matchesSig('org.apache.http.impl.nio.client.HttpAsyncClientBuilder#setConnectionManager(*)')
     ]
-]
+  ]
+]/PostfixUnarySuffix/NavigationSuffix/SimpleIdentifier[*/@Text = (
+    'setConnectionTimeToLive', 'setDefaultConnectionConfig', 'setDefaultIOReactorConfig', 'setDefaultSocketConfig', 'setDnsResolver', 'setHostnameVerifier', 'setMaxConnPerRoute', 'setMaxConnTotal', 'setSSLContext', 'setSSLHostnameVerifier', 'setSSLSocketFactory', 'setSSLStrategy')]
                 ]]></value>
             </property>
         </properties>

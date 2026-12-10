@@ -188,6 +188,7 @@ For more information, see [httpclient-connection-management](https://www.baeldun
 So, if you use a Connection Manager, remove the setMaxConnTotal and setMaxConnPerRoute calls on the HttpClient v4.
 With HttpClient v5 these setters are not available anymore, so use a correctly configured ConnectionManager instead.   
 **Rule name:** HttpClientBuilderPoolSettingsIgnored  
+**Note:** HttpClient 4 only (the 5.x client builder has none of these setters). With `setConnectionManager`, all client settings that only configure the builder's own default connection manager are ignored: the pool sizes, SSL (`setSSLContext`, `setSSLSocketFactory`, `setSSLStrategy`, `setSSLHostnameVerifier`), `setDnsResolver`, `setConnectionTimeToLive` and the default socket, connection and IO reactor config. Other settings, like `setDefaultRequestConfig`, are still used. Kotlin nextgen rule, reported on the ignored call, the HttpClient jars must be on the analysis classpath.  
 **Example:**  
 ```java
         return HttpClientBuilder.create()

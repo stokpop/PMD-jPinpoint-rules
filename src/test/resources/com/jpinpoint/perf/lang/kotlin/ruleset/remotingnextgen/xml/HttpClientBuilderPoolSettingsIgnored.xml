@@ -6,7 +6,7 @@
     <test-code>
         <description>violation: setMaxConnTotal ignored after setConnectionManager in chain</description>
         <expected-problems>1</expected-problems>
-        <expected-linenumbers>7</expected-linenumbers>
+        <expected-linenumbers>8</expected-linenumbers>
         <code><![CDATA[
 import org.apache.http.impl.client.HttpClientBuilder
 import org.apache.http.impl.conn.PoolingHttpClientConnectionManager
@@ -70,6 +70,285 @@ class GoodConnectionManager {
             .setConnectionManager(poolMgr)
             .build()
     }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: sizes set on the manager builder, the client builder only gets the connection manager</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.config.ConnectionConfig
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient
+import org.apache.hc.client5.http.impl.classic.HttpClients
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactory
+
+class ManagerBuilderSizes {
+    fun client(connectionConfig: ConnectionConfig, sslSocketFactory: SSLConnectionSocketFactory): CloseableHttpClient {
+        val connectionManager =
+            PoolingHttpClientConnectionManagerBuilder
+                .create()
+                .setDefaultConnectionConfig(connectionConfig)
+                .setMaxConnPerRoute(5)
+                .setMaxConnTotal(25)
+                .setSSLSocketFactory(sslSocketFactory)
+                .build()
+        return HttpClients.custom().setConnectionManager(connectionManager).build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: both ignored sizes are reported on their own line, in a multi-line chain</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>8,9</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.http.impl.client.HttpClientBuilder
+import org.apache.http.impl.conn.PoolingHttpClientConnectionManager
+
+class Both {
+    fun build(poolMgr: PoolingHttpClientConnectionManager) =
+        HttpClientBuilder.create()
+            .setConnectionManager(poolMgr)
+            .setMaxConnTotal(200) // bad
+            .setMaxConnPerRoute(20) // bad
+            .build()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: only the client builder sizes, not the manager builder sizes in the same function</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>13</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.http.impl.client.HttpClientBuilder
+import org.apache.http.impl.conn.PoolingHttpClientConnectionManager
+
+class Mixed {
+    fun build(poolMgr: PoolingHttpClientConnectionManager) {
+        PoolingHttpClientConnectionManagerBuilder.create()
+            .setMaxConnTotal(25)
+            .setMaxConnPerRoute(5)
+            .build()
+        HttpClientBuilder.create()
+            .setConnectionManager(poolMgr)
+            .setMaxConnTotal(200) // bad
+            .build()
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: v4 async client builder</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.http.impl.nio.client.HttpAsyncClientBuilder
+import org.apache.http.nio.conn.NHttpClientConnectionManager
+
+class Async {
+    fun build(cm: NHttpClientConnectionManager) =
+        HttpAsyncClientBuilder.create()
+            .setConnectionManager(cm)
+            .setMaxConnPerRoute(20) // bad
+            .build()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: a same named class of the own code</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class HttpClientBuilder {
+    fun setConnectionManager(x: Any): HttpClientBuilder = this
+    fun setMaxConnTotal(x: Int): HttpClientBuilder = this
+}
+
+class Own {
+    fun a() {
+        HttpClientBuilder()
+            .setConnectionManager(Any())
+            .setMaxConnTotal(1)
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: v5 client builder with request config and connection manager, sizes on the manager builder</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.apache.hc.client5.http.classic.HttpClient
+import org.apache.hc.client5.http.config.RequestConfig
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+
+class V5 {
+    fun client(requestConfig: RequestConfig): HttpClient {
+        val connectionManager = PoolingHttpClientConnectionManagerBuilder
+            .create()
+            .setMaxConnPerRoute(5)
+            .setMaxConnTotal(25)
+            .build()
+        val httpClient: HttpClient = HttpClientBuilder
+            .create()
+            .setDefaultRequestConfig(requestConfig)
+            .setConnectionManager(connectionManager)
+            .build()
+        return httpClient
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: v4 async client builder, total size ignored</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.http.impl.nio.client.HttpAsyncClientBuilder
+import org.apache.http.nio.conn.NHttpClientConnectionManager
+
+class AsyncTotal {
+    fun build(cm: NHttpClientConnectionManager) =
+        HttpAsyncClientBuilder.create()
+            .setConnectionManager(cm)
+            .setMaxConnTotal(200) // bad
+            .build()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: only the size of the client chain, not the size of a manager builder in its argument</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder
+import org.apache.http.impl.client.HttpClientBuilder
+
+class Nested {
+    fun build(cm: org.apache.http.conn.HttpClientConnectionManager) =
+        HttpClientBuilder.create()
+            .setConnectionManager(cm)
+            .setMaxConnPerRoute(20) // bad
+            .setUserAgent(PoolingHttpClientConnectionManagerBuilder.create().setMaxConnTotal(25).build().toString())
+            .build()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: each client setting of HttpClientBuilder 4 that is ignored when a connection manager is set</description>
+        <expected-problems>10</expected-problems>
+        <expected-linenumbers>23,24,25,26,27,28,29,30,31,32</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.SSLContext
+import org.apache.http.conn.DnsResolver
+import org.apache.http.conn.HttpClientConnectionManager
+import org.apache.http.conn.socket.LayeredConnectionSocketFactory
+import org.apache.http.conn.ssl.X509HostnameVerifier
+import org.apache.http.config.ConnectionConfig
+import org.apache.http.config.SocketConfig
+import org.apache.http.impl.client.HttpClientBuilder
+
+class Each(
+    private val cm: HttpClientConnectionManager,
+    private val ctx: SSLContext,
+    private val factory: LayeredConnectionSocketFactory,
+    private val verifier: HostnameVerifier,
+    private val oldVerifier: X509HostnameVerifier,
+    private val dns: DnsResolver,
+    private val socket: SocketConfig,
+    private val conn: ConnectionConfig
+) {
+    fun build() {
+        HttpClientBuilder.create().setConnectionManager(cm).setMaxConnTotal(1) // bad
+        HttpClientBuilder.create().setConnectionManager(cm).setMaxConnPerRoute(1) // bad
+        HttpClientBuilder.create().setConnectionManager(cm).setSSLSocketFactory(factory) // bad
+        HttpClientBuilder.create().setConnectionManager(cm).setSSLContext(ctx) // bad
+        HttpClientBuilder.create().setConnectionManager(cm).setSSLHostnameVerifier(verifier) // bad
+        HttpClientBuilder.create().setConnectionManager(cm).setHostnameVerifier(oldVerifier) // bad
+        HttpClientBuilder.create().setConnectionManager(cm).setDnsResolver(dns) // bad
+        HttpClientBuilder.create().setConnectionManager(cm).setConnectionTimeToLive(5, TimeUnit.SECONDS) // bad
+        HttpClientBuilder.create().setConnectionManager(cm).setDefaultSocketConfig(socket) // bad
+        HttpClientBuilder.create().setConnectionManager(cm).setDefaultConnectionConfig(conn) // bad
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: each client setting of HttpAsyncClientBuilder 4 that is ignored when a connection manager is set</description>
+        <expected-problems>9</expected-problems>
+        <expected-linenumbers>21,22,23,24,25,26,27,28,29</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.SSLContext
+import org.apache.http.conn.ssl.X509HostnameVerifier
+import org.apache.http.config.ConnectionConfig
+import org.apache.http.impl.nio.client.HttpAsyncClientBuilder
+import org.apache.http.nio.conn.NHttpClientConnectionManager
+import org.apache.http.nio.conn.ssl.SSLIOSessionStrategy
+import org.apache.http.nio.reactor.IOReactorConfig
+
+class EachAsync(
+    private val cm: NHttpClientConnectionManager,
+    private val ctx: SSLContext,
+    private val strategy: SSLIOSessionStrategy,
+    private val verifier: HostnameVerifier,
+    private val oldVerifier: X509HostnameVerifier,
+    private val conn: ConnectionConfig,
+    private val reactor: IOReactorConfig
+) {
+    fun build() {
+        HttpAsyncClientBuilder.create().setConnectionManager(cm).setMaxConnTotal(1) // bad
+        HttpAsyncClientBuilder.create().setConnectionManager(cm).setMaxConnPerRoute(1) // bad
+        HttpAsyncClientBuilder.create().setConnectionManager(cm).setSSLStrategy(strategy) // bad
+        HttpAsyncClientBuilder.create().setConnectionManager(cm).setSSLContext(ctx) // bad
+        HttpAsyncClientBuilder.create().setConnectionManager(cm).setSSLHostnameVerifier(verifier) // bad
+        HttpAsyncClientBuilder.create().setConnectionManager(cm).setHostnameVerifier(oldVerifier) // bad
+        HttpAsyncClientBuilder.create().setConnectionManager(cm).setConnectionTimeToLive(5, TimeUnit.SECONDS) // bad
+        HttpAsyncClientBuilder.create().setConnectionManager(cm).setDefaultConnectionConfig(conn) // bad
+        HttpAsyncClientBuilder.create().setConnectionManager(cm).setDefaultIOReactorConfig(reactor) // bad
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: the same client settings without a connection manager</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import javax.net.ssl.SSLContext
+import org.apache.http.config.SocketConfig
+import org.apache.http.impl.client.HttpClientBuilder
+
+class NoManager(private val ctx: SSLContext, private val socket: SocketConfig) {
+    fun build() =
+        HttpClientBuilder.create()
+            .setSSLContext(ctx)
+            .setDefaultSocketConfig(socket)
+            .setMaxConnTotal(10)
+            .build()
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation only for the ignored client setting, not for request config and user agent that are still used, with a connection manager</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>11</expected-linenumbers>
+        <code><![CDATA[
+import org.apache.http.client.config.RequestConfig
+import org.apache.http.conn.HttpClientConnectionManager
+import org.apache.http.impl.client.HttpClientBuilder
+
+class StillUsed(private val cm: HttpClientConnectionManager, private val requestConfig: RequestConfig) {
+    fun build() =
+        HttpClientBuilder.create()
+            .setConnectionManager(cm)
+            .setDefaultRequestConfig(requestConfig)
+            .setUserAgent("agent")
+            .setMaxConnTotal(10) // bad, ignored
+            .build()
 }
         ]]></code>
     </test-code>
