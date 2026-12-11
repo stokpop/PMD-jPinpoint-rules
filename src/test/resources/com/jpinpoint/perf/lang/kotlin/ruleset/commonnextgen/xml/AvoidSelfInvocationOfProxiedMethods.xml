@@ -813,4 +813,67 @@ open class Foo {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>javax: Transactional and RolesAllowed on the called function</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>5,9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+
+@Service
+open class JavaxTx {
+    fun a() { b() } // bad
+    @javax.transaction.Transactional
+    open fun b() {}
+
+    fun c() { d() } // bad
+    @javax.annotation.security.RolesAllowed("ADMIN")
+    open fun d() {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>javax Transactional: exempt from a transactional caller or class unless the called function has settings</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>8,12,27</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service
+
+@Service
+open class Caller {
+    @javax.transaction.Transactional
+    open fun a() {
+        plain()
+        settings() // bad
+    }
+
+    fun notTransactional() {
+        plain() // bad
+    }
+
+    @javax.transaction.Transactional
+    open fun plain() {}
+
+    @javax.transaction.Transactional(javax.transaction.Transactional.TxType.REQUIRES_NEW)
+    open fun settings() {}
+}
+
+@Service
+@javax.transaction.Transactional
+open class ClassLevel {
+    fun a() {
+        plain()
+        settings() // bad
+    }
+
+    @javax.transaction.Transactional
+    open fun plain() {}
+
+    @javax.transaction.Transactional(javax.transaction.Transactional.TxType.REQUIRES_NEW)
+    open fun settings() {}
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
