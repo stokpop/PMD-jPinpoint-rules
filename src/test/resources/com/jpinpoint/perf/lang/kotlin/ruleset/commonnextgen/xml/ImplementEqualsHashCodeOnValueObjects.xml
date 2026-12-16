@@ -202,33 +202,64 @@ class Foo(val x: Int, val y: Int) : AutoCloseable {
         <code><![CDATA[
 import java.util.EventListener
 
-class Foo(val x: Int, val y: Int) : EventListener
+class Foo(val x: Int, val y: Int) : EventListener {
+    fun onEvent() {
+    }
+}
         ]]></code>
     </test-code>
 
     <test-code>
-        <description>good: names of known non value object types: Builder, Parser, Factory, Handler, Listener, Visitor, Provider, Client, Mapper, Converter, Manager, Helper, Util</description>
+        <description>good: classes with behavior (Builder, Parser, Factory, Handler, ...) and public properties are not value objects, they have functions</description>
         <expected-problems>0</expected-problems>
         <code><![CDATA[
-class FooBuilder(val x: Int, val y: Int)
-class FooParser(val x: Int, val y: Int)
-class FooFactory(val x: Int, val y: Int)
-class FooHandler(val x: Int, val y: Int)
-class FooListener(val x: Int, val y: Int)
-class FooVisitor(val x: Int, val y: Int)
-class FooProvider(val x: Int, val y: Int)
-class FooClient(val x: Int, val y: Int)
-class FooMapper(val x: Int, val y: Int)
-class FooConverter(val x: Int, val y: Int)
-class FooManager(val x: Int, val y: Int)
-class FooHelper(val x: Int, val y: Int)
-class FooUtil(val x: Int, val y: Int)
-class FooUtils(val x: Int, val y: Int)
+class FooBuilder(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooParser(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooFactory(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooHandler(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooListener(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooVisitor(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooProvider(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooClient(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooMapper(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooConverter(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooManager(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooHelper(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooUtil(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
+class FooUtils(val x: Int, val y: Int) {
+    fun work(): Int = x + y
+}
         ]]></code>
     </test-code>
 
     <test-code>
-        <description>bad: the suffix must be at the end of the name</description>
+        <description>bad: a plain data holder is reported, also with a name like Builder in it: the name is no evidence either way</description>
         <expected-problems>1</expected-problems>
         <expected-linenumbers>1</expected-linenumbers>
         <code><![CDATA[
@@ -272,7 +303,10 @@ class Foo(val x: Int, val y: Int) : Filter {
         <code><![CDATA[
 import org.springframework.web.servlet.HandlerInterceptor
 
-class Foo(val x: Int, val y: Int) : HandlerInterceptor
+class Foo(val x: Int, val y: Int) : HandlerInterceptor {
+    fun handle() {
+    }
+}
         ]]></code>
     </test-code>
 
@@ -291,6 +325,207 @@ class Foo(val x: Int, val y: Int) : Filter {
     override fun doFilter(request: ServletRequest, response: ServletResponse, chain: FilterChain) {}
     override fun destroy() {}
 }
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: value object with a toString and other functions: the toString shows the class is seen as a value</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class Money(val amount: Int, val currency: String) {
+    fun plus(other: Money): Money = Money(amount + other.amount, currency)
+
+    override fun toString(): String = "$amount $currency"
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: only toString as function: a plain data holder; also properties in the constructor and in the body</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class Mixed(val a: Int) {
+    val b: Int = 2
+    var c: String = ""
+
+    override fun toString(): String = "$a $b"
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (documents a known limitation): a class with public properties and behavior but without toString is not reported, it looks like a service, not like a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Behavior(val amount: Int, val currency: String) {
+    fun plus(other: Behavior): Behavior = Behavior(amount + other.amount, currency)
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: test classes, with public properties from constructor injection or lateinit, and test functions</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class FirstTest(@Autowired val a: A, @Autowired val b: B) {
+    @Test
+    fun works() {
+    }
+}
+
+class SecondTest {
+    @Autowired
+    lateinit var a: A
+
+    @Autowired
+    lateinit var b: B
+
+    @Test
+    fun works() {
+    }
+}
+
+class A
+class B
+annotation class Test
+annotation class Autowired
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: class with dependencies as private constructor properties, or plain parameters, and a function</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Worker(private val a: A, private val b: B, c: C) {
+    fun run() {
+    }
+}
+
+class OnlyParameters(a: A, b: B)
+
+class A
+class B
+class C
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: non public, lateinit and delegated properties and only one public property do not count</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class NotPublic(val a: Int, private val b: Int, protected val c: Int) {
+    private val d: Int = 4
+    lateinit var e: String
+    val f: Int by lazy { 6 }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: public properties and a function: not a plain holder, and no toString</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class WithFunction(val a: Int, val b: Int) {
+    fun compute(): Int = a + b
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: a function named equals or hashCode with other parameters does not count as equals and hashCode, toString is the evidence</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class OtherEquals(val a: Int, val b: Int) {
+    fun equals(other: OtherEquals, strict: Boolean): Boolean = a == other.a && strict
+
+    override fun toString(): String = "$a $b"
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: a protected property in the body does not count</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class ProtectedBody(val a: Int) {
+    protected val b: Int = 2
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: a function hashCode with a parameter is not the hashCode of Any, toString is the evidence</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class OtherHash(val a: Int, val b: Int) {
+    fun hashCode(seed: Int): Int = seed * a + b
+
+    override fun toString(): String = "$a $b"
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: persistence entities (jakarta and javax) are excluded, also as plain data holders</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import jakarta.persistence.Entity
+
+@Entity
+class JakartaEntity(val id: Long, val name: String)
+
+@javax.persistence.Entity
+class JavaxEntity(val id: Long, val name: String)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: an Embeddable, for example a composite id, must implement equals and hashCode, it is not excluded</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>2</expected-linenumbers>
+        <code><![CDATA[
+import jakarta.persistence.Embeddable
+
+@Embeddable
+class CompositeId(val first: Long, val second: Long)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: Spring stereotypes and configuration are excluded, also as plain data holders</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.context.annotation.Configuration
+import org.springframework.stereotype.Component
+import org.springframework.stereotype.Controller
+import org.springframework.stereotype.Repository
+
+@Component
+class AComponent(val a: Int, val b: Int)
+
+@Controller
+class AController(val a: Int, val b: Int)
+
+@Repository
+class ARepository(val a: Int, val b: Int)
+
+@Configuration
+class AConfiguration(val a: Int, val b: Int)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: RestController is excluded, also as plain data holder</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+class ARestController(val a: Int, val b: Int)
         ]]></code>
     </test-code>
 

@@ -1647,7 +1647,8 @@ class Bad(private val id: String) {
           message="Regular value objects with multiple properties should implement equals and hashCode, or be a data class."
           externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodeQuality.md#ssw01">
         <description>Problem: regular value objects with multiple properties but no equals/hashCode are easy to misuse in collections and comparisons.
-            Solution: use a Kotlin data class or implement equals and hashCode explicitly. (jpinpoint-rules)</description>
+            Solution: use a Kotlin data class or implement equals and hashCode explicitly.
+            A class is seen as a value object if it has two or more public properties and either no functions or a toString. Classes with other functions and no toString, like services and tests, are not reported: a limitation. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
             <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
@@ -1667,20 +1668,19 @@ class Bad(private val id: String) {
     and not(pmd-kotlin:hasAnnotation('jakarta.persistence.Entity'))
     and not(pmd-kotlin:hasAnnotation('javax.persistence.Entity'))
     and not(.//DelegationSpecifier[pmd-kotlin:typeIs('java.lang.Throwable')])
-    (: by type, not value objects: runnable, callable, closeable and listener types :)
-    and not(pmd-kotlin:typeIs('java.lang.Runnable')
-        or pmd-kotlin:typeIs('java.util.concurrent.Callable')
-        or pmd-kotlin:typeIs('java.lang.AutoCloseable')
-        or pmd-kotlin:typeIs('java.util.EventListener')
-        or pmd-kotlin:typeIs('jakarta.servlet.Filter')
-        or pmd-kotlin:typeIs('javax.servlet.Filter')
-        or pmd-kotlin:typeIs('org.springframework.web.servlet.HandlerInterceptor'))
-    (: known non value objects by name suffix, a limitation: the name is only a heuristic :)
-    and not(matches(@Identifier, '(Builder|Parser|Factory|Handler|Listener|Visitor|Provider|Client|Mapper|Converter|Manager|Helper|Util|Utils)$'))
+    (: evidence of a value object: two or more public stored properties, from the constructor (val or var) or the body.
+       Private and protected ones are internal state, lateinit and delegated ones are injected or computed. :)
     and (
-        count(ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration) (: own instance properties only, not those of a companion or nested object/class :)
-        + count(PrimaryConstructor//ClassParameter[@Identifier])
+        count(PrimaryConstructor//ClassParameter[T-VAL or T-VAR][not(Modifiers//T-PRIVATE or Modifiers//T-PROTECTED)])
+        + count(ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration
+            [not(Modifiers//T-PRIVATE or Modifiers//T-PROTECTED or Modifiers//T-LATEINIT)][not(PropertyDelegate)])
     ) >= 2
+    (: and it is a plain data holder, without functions, or it has a toString: the author sees it as a value.
+       A class with other functions and no toString looks like a service or a test, and is not reported. :)
+    and (
+        not(ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/FunctionDeclaration)
+        or ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/FunctionDeclaration[@Identifier = 'toString']
+    )
     and not(ClassBody//FunctionDeclaration[@Identifier='equals' and count(FunctionValueParameters//FunctionValueParameter) = 1])
     and not(ClassBody//FunctionDeclaration[@Identifier='hashCode' and not(FunctionValueParameters//FunctionValueParameter)])
 ]
