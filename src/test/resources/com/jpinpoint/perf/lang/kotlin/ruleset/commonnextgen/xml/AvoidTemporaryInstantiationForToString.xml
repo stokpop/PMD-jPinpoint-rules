@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>Violation: a boxed primitive is instantiated only to call toString</description>
+        <expected-problems>8</expected-problems>
+        <expected-linenumbers>3,4,5,6,7,8,9,10</expected-linenumbers>
+        <code><![CDATA[
+class Temp {
+    fun bad(i: Int, l: Long) {
+        val a = java.lang.Integer(i).toString() // bad
+        val b = java.lang.Long(l).toString() // bad
+        val c = java.lang.Double(1.0).toString() // bad
+        val d = java.lang.Boolean(true).toString() // bad
+        val e = java.lang.Short(i.toShort()).toString() // bad
+        val f = java.lang.Byte(i.toByte()).toString() // bad
+        val g = java.lang.Float(1f).toString() // bad
+        val h = java.lang.Character('a').toString() // bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: static toString, other methods on the new object, other classes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class GoodTemp {
+    fun good(i: Int) {
+        val a = Integer.toString(i)
+        val b = i.toString()
+        val c = java.lang.Integer(i).hashCode()
+        val d = StringBuilder().toString()
+        val e = java.lang.Integer(i)
+    }
+}
+]]></code>
+    </test-code>
+
+</test-data>

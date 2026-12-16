@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>Violation: filter on a collection followed by a terminal operation that accepts the predicate itself</description>
+        <expected-problems>12</expected-problems>
+        <expected-linenumbers>3,4,5,6,7,8,9,10,11,12,14,16</expected-linenumbers>
+        <code><![CDATA[
+class Filters {
+    fun bad(list: List<Int>, set: Set<String>) {
+        val a = list.filter { it > 1 }.count() // bad
+        val b = list.filter { it > 1 }.first() // bad
+        val c = list.filter { it > 1 }.firstOrNull() // bad
+        val d = list.filter { it > 1 }.last() // bad
+        val e = list.filter { it > 1 }.lastOrNull() // bad
+        val f = list.filter { it > 1 }.single() // bad
+        val g = list.filter { it > 1 }.singleOrNull() // bad
+        val h = list.filter { it > 1 }.any() // bad
+        val i = list.filter { it > 1 }.none() // bad
+        val j = set.filter { it.isNotEmpty() }.count() // bad
+        val k = list
+            .filter { it > 1 } // bad
+            .count()
+        val l = list.asSequence().map { it }.toList().filter { it > 1 }.count() // bad, on a list again
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: on a Sequence nothing is created, terminal operation with its own predicate, other operations</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class NoFilters {
+    fun good(list: List<Int>, seq: Sequence<Int>) {
+        val a = list.count { it > 1 }
+        val b = list.filter { it > 1 }.count { it > 2 }
+        val b2 = list.filter { it > 1 }.count({ it > 2 })
+        val c = list.filter { it > 1 }.map { it * 2 }
+        val d = list.filter { it > 1 }
+        val e = d.count()
+        val f = list.map { it * 2 }.count()
+        val g = list.filterNot { it > 1 }.first { it > 3 }
+        val h = list.first()
+        val i = list.filter { it > 1 }.size
+        val j = seq.filter { it > 1 }.count()
+        val k = list.asSequence().filter { it > 1 }.firstOrNull()
+        val m = list.filter { it > 1 }.map { it }.count()
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: a user defined filter and count</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Own {
+    fun filter(predicate: (Int) -> Boolean): Own = this
+    fun count(): Int = 0
+
+    fun good(own: Own) {
+        val a = own.filter { it > 1 }.count()
+    }
+}
+]]></code>
+    </test-code>
+
+</test-data>

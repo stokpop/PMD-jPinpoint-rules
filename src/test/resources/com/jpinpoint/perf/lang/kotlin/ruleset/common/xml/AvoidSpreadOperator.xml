@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>Violation: spread of an array copies it on every call</description>
+        <expected-problems>6</expected-problems>
+        <expected-linenumbers>7,8,9,10,11,12</expected-linenumbers>
+        <code><![CDATA[
+fun take(vararg names: String) {}
+fun take2(prefix: String, vararg names: String) {}
+fun wrap(names: Array<String>): Array<String> = names
+
+class Spread {
+    fun bad(names: Array<String>, list: List<String>) {
+        take(*names) // bad
+        take2("p", *names) // bad
+        take(*list.toTypedArray()) // bad
+        take(names = *names) // bad
+        take(*arrayOf("a").copyOf()) // bad, a chain after the array creation call
+        take(*wrap(arrayOf("a"))) // bad, the array creation is only an argument
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: no spread, or an array creation call where the compiler skips the copy, or a multiplication</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+fun take(vararg names: String) {}
+fun takeInts(vararg numbers: Int) {}
+
+class NoSpread {
+    fun good(a: String, b: String, x: Int) {
+        take(a, b)
+        take(*arrayOf(a, b))
+        take(*arrayOf<String>())
+        take(*emptyArray())
+        takeInts(*intArrayOf(1, 2))
+        takeInts(2 * x, x * 3)
+        val product = x * 2
+    }
+}
+]]></code>
+    </test-code>
+
+</test-data>

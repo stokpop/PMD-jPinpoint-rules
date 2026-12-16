@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>Violation: Array of a primitive type boxes every element</description>
+        <expected-problems>8</expected-problems>
+        <expected-linenumbers>2,3,6,7,8,9,10,11</expected-linenumbers>
+        <code><![CDATA[
+class Boxed {
+    private val ints: Array<Int> = arrayOf(1, 2) // bad
+    var longs: Array<Long>? = null // bad
+
+    fun bad(
+        doubles: Array<Double>, // bad
+        shorts: Array<Short> // bad
+    ): Array<Boolean> { // bad
+        val chars: Array<Char> = arrayOf('a') // bad
+        val floats: Array<Float> = arrayOf() // bad
+        val bytes: Array<Byte> = arrayOf() // bad
+        return arrayOf(true)
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: primitive arrays, nullable or object element types, other generic types</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Fine {
+    private val ints: IntArray = intArrayOf(1, 2)
+    fun good(
+        names: Array<String>,
+        nullable: Array<Int?>,
+        list: List<Int>,
+        map: Map<String, Array<String>>,
+        custom: Array<Item>,
+        longs: LongArray
+    ): Array<Item> {
+        val items: Array<Item> = arrayOf()
+        return items
+    }
+    class Item
+}
+]]></code>
+    </test-code>
+
+</test-data>

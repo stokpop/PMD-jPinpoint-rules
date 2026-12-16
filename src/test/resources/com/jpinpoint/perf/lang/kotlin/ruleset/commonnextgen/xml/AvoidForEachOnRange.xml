@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>Violation: forEach on a range creates an iterator and boxes each element</description>
+        <expected-problems>8</expected-problems>
+        <expected-linenumbers>3,4,5,6,7,8,9,10</expected-linenumbers>
+        <code><![CDATA[
+class Ranges {
+    fun bad(n: Int, range: IntRange) {
+        (0..n).forEach { println(it) } // bad
+        (0 until n).forEach { println(it) } // bad
+        (n downTo 0).forEach { println(it) } // bad
+        (0..n step 2).forEach { println(it) } // bad
+        range.forEach { println(it) } // bad
+        (0L..10L).forEach { println(it) } // bad
+        ('a'..'z').forEach { println(it) } // bad
+        range.forEach { println(it) }.also { println("done") } // bad, one violation, not one per call
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: for loop, forEach on collections and sequences, other operations on a range</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class NoRanges {
+    fun good(n: Int, list: List<Int>) {
+        for (i in 0..n) {
+            println(i)
+        }
+        list.forEach { println(it) }
+        (0..n).asSequence().forEach { println(it) }
+        (0..n).map { it * 2 }.forEach { println(it) }
+        val sum = (0..n).sum()
+    }
+}
+]]></code>
+    </test-code>
+
+</test-data>

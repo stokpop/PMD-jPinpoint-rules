@@ -131,6 +131,52 @@ class Foo {
         </example>
     </rule>
 
+    <rule name="AvoidDefaultInitLambdaOnPrimitiveArray" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="The lambda only returns the default value. Use the constructor without lambda."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/KotlinCodePerformance.md#kp06">
+        <description>Problem: IntArray(n) { 0 } and the like run a loop that writes the default value into each element, while the array already has the default value.&#13;
+            Solution: Leave out the lambda: IntArray(n). Similar to detekt rule UnnecessaryInitOnArray.
+            Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+//PostfixUnaryExpression[PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ('IntArray', 'LongArray', 'ShortArray', 'ByteArray', 'FloatArray', 'DoubleArray', 'BooleanArray', 'CharArray')]
+  [
+    pmd-kotlin:matchesSig('kotlin.IntArray#<init>(*)') or
+    pmd-kotlin:matchesSig('kotlin.LongArray#<init>(*)') or
+    pmd-kotlin:matchesSig('kotlin.ShortArray#<init>(*)') or
+    pmd-kotlin:matchesSig('kotlin.ByteArray#<init>(*)') or
+    pmd-kotlin:matchesSig('kotlin.FloatArray#<init>(*)') or
+    pmd-kotlin:matchesSig('kotlin.DoubleArray#<init>(*)') or
+    pmd-kotlin:matchesSig('kotlin.BooleanArray#<init>(*)') or
+    pmd-kotlin:matchesSig('kotlin.CharArray#<init>(*)')
+  ]
+  (: a lambda with one statement, that is only a default value literal: the statement has just one expression :)
+  [PostfixUnarySuffix/CallSuffix/AnnotatedLambda/LambdaLiteral/Statements[count(Statement) = 1]
+    /Statement[count(.//PostfixUnaryExpression) = 1]//PostfixUnaryExpression[not(PostfixUnarySuffix)]/PrimaryExpression/LiteralConstant[
+        T-IntegerLiteral/@Text = '0'
+        or T-LongLiteral/@Text = ('0L', '0l')
+        or (T-RealLiteral and number(replace(T-RealLiteral/@Text, '[fFdD]$', '')) = 0)
+        or T-BooleanLiteral/@Text = 'false'
+        or T-CharacterLiteral/@Text = "'\u0000'"]
+  ]
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+fun example() {
+    val bad = IntArray(10) { 0 } // bad: loops to write the default
+    val good = IntArray(10)
+}
+]]>
+        </example>
+    </rule>
+
     <rule name="AvoidDuplicateAssignmentsInCases"
           message="Avoid duplicate assignments in different when branches"
           class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
@@ -166,6 +212,109 @@ when (type) {
     else -> result = "other"
 }
         ]]></example>
+    </rule>
+
+    <rule name="AvoidFilterBeforeTerminalOperation" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="filter creates an intermediate list, the next operation accepts the predicate itself."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/KotlinCodePerformance.md#kp03">
+        <description>Problem: filter { .. }.count(), first(), firstOrNull(), last(), lastOrNull(), single(), singleOrNull(), any() or none() on a collection creates a new list with all matching elements, only to look at it.&#13;
+            Solution: Pass the predicate to the operation: count { .. }, first { .. }, any { .. } etc.&#13;
+            A Sequence is not reported: it creates no list. Similar to detekt rule UnnecessaryFilter.
+            Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: filter on a collection (not on a Sequence), directly followed by a terminal operation without arguments :)
+//PostfixUnaryExpression[pmd-kotlin:matchesSig('kotlin.collections.Iterable#filter(*)')]
+  /PostfixUnarySuffix[NavigationSuffix/SimpleIdentifier/T-Identifier/@Text= 'filter']
+    [following-sibling::*[2][NavigationSuffix/SimpleIdentifier/T-Identifier/@Text
+        = ('count', 'first', 'firstOrNull', 'last', 'lastOrNull', 'single', 'singleOrNull', 'any', 'none')]]
+    (: the terminal operation has no predicate of its own :)
+    [following-sibling::*[3][not(.//ValueArgument) and not(.//AnnotatedLambda)]]
+  (: report on the filter name, the suffix itself starts at the end of the previous line :)
+  /NavigationSuffix/SimpleIdentifier
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+fun example(list: List<Int>) {
+    val bad = list.filter { it > 1 }.count() // bad: creates a list
+    val good = list.count { it > 1 }
+}
+]]>
+        </example>
+    </rule>
+
+    <rule name="AvoidFlatMapSize" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="flatMap creates a list only to count its elements. Use sumOf with the size."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/KotlinCodePerformance.md#kp05">
+        <description>Problem: flatMap { .. }.size or flatMap { .. }.count() creates a list of all elements, only to count them.&#13;
+            Solution: Sum the sizes: sumOf { it.size }. A Sequence is not reported. Similar to detekt rule UseSumOfInsteadOfFlatMapSize.
+            Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+//PostfixUnaryExpression[pmd-kotlin:matchesSig('kotlin.collections.Iterable#flatMap(*)')]
+  /PostfixUnarySuffix[NavigationSuffix/SimpleIdentifier/T-Identifier/@Text = 'flatMap']
+    (: the size property, or count() without a predicate :)
+    [following-sibling::*[2][NavigationSuffix/SimpleIdentifier/T-Identifier/@Text = 'size']
+      or (following-sibling::*[2][NavigationSuffix/SimpleIdentifier/T-Identifier/@Text = 'count']
+          and following-sibling::*[3][not(.//ValueArgument) and not(.//AnnotatedLambda)])]
+  /NavigationSuffix/SimpleIdentifier
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+fun example(lists: List<List<Int>>) {
+    val bad = lists.flatMap { it }.size // bad: creates a list to count
+    val good = lists.sumOf { it.size }
+}
+]]>
+        </example>
+    </rule>
+
+    <rule name="AvoidForEachOnRange" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="forEach on a range creates an iterator and boxes each element. Use a for loop."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/KotlinCodePerformance.md#kp07">
+        <description>Problem: (0..n).forEach { .. } and the like iterate through an Iterator with a boxed element each, the for loop is compiled to a plain counting loop.&#13;
+            Solution: Use for (i in 0..n) { .. }. Similar to detekt rule ForEachOnRange.
+            Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+//PostfixUnaryExpression[
+    pmd-kotlin:matchesSig('kotlin.ranges.IntProgression#forEach(*)') or
+    pmd-kotlin:matchesSig('kotlin.ranges.LongProgression#forEach(*)') or
+    pmd-kotlin:matchesSig('kotlin.ranges.CharProgression#forEach(*)')
+  ]
+  /PostfixUnarySuffix/NavigationSuffix/SimpleIdentifier[T-Identifier/@Text = 'forEach']
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+fun example(n: Int) {
+    (0..n).forEach { println(it) } // bad
+    for (i in 0..n) {
+        println(i)
+    }
+}
+]]>
+        </example>
     </rule>
 
     <rule name="AvoidImplicitlyRecompilingRegex"
@@ -968,6 +1117,44 @@ class AvoidStringBuffer {
     fun good() {
         val sb = StringBuilder()
     }
+]]>
+        </example>
+    </rule>
+
+    <rule name="AvoidTemporaryInstantiationForToString" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="A boxed object is created only to call toString. Use the static toString."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/KotlinCodePerformance.md#kp08">
+        <description>Problem: Integer(1).toString() and the like create a temporary object only to convert a primitive to a String.&#13;
+            Solution: Use the primitive directly: i.toString() or Integer.toString(i). Similar to detekt rule UnnecessaryTemporaryInstantiation.
+            Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+//PostfixUnaryExpression[
+    pmd-kotlin:matchesSig('java.lang.Integer#<init>(*)') or
+    pmd-kotlin:matchesSig('java.lang.Long#<init>(*)') or
+    pmd-kotlin:matchesSig('java.lang.Short#<init>(*)') or
+    pmd-kotlin:matchesSig('java.lang.Byte#<init>(*)') or
+    pmd-kotlin:matchesSig('java.lang.Float#<init>(*)') or
+    pmd-kotlin:matchesSig('java.lang.Double#<init>(*)') or
+    pmd-kotlin:matchesSig('java.lang.Boolean#<init>(*)') or
+    pmd-kotlin:matchesSig('java.lang.Character#<init>(*)')
+  ]
+  (: the constructor call is directly followed by toString() :)
+  [PostfixUnarySuffix[NavigationSuffix/SimpleIdentifier/T-Identifier/@Text = 'toString'][preceding-sibling::*[2][NavigationSuffix/SimpleIdentifier/T-Identifier/@Text = ('Integer', 'Long', 'Short', 'Byte', 'Float', 'Double', 'Boolean', 'Character')]]]
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+fun example(i: Int) {
+    val bad = java.lang.Integer(i).toString() // bad
+    val good = i.toString()
+}
 ]]>
         </example>
     </rule>
@@ -2091,6 +2278,47 @@ import com.missing.dependency.SomeClass // bad - 'SomeClass' dependency not on c
 
 import java.util.List // good - java.util is always available
             ]]>
+        </example>
+    </rule>
+
+    <rule name="UseSequenceForChainedOperations" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="Chained collection operations create an intermediate list each. Use asSequence()."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/KotlinCodePerformance.md#kp04">
+        <description>Problem: Each operation like map, filter, flatMap, sorted, distinct, take or drop on a collection creates a new intermediate list. Three or more chained operations create two or more lists that are only used once.&#13;
+            Solution: Start the chain with asSequence(): the operations are then executed per element and no intermediate lists are created. Finish with toList() or another terminal operation. For small collections the difference is small.&#13;
+            Limitations: a chain that already starts with asSequence() or on a Sequence is not reported; a chain with only take, drop and reversed is not reported; a chain on a Map is reported only through a later list operation (both are pinned by tests). Similar to detekt rule CouldBeSequence.
+            Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: a call chain, executed on a collection (not on a Sequence) :)
+//PostfixUnaryExpression[
+    pmd-kotlin:matchesSig('kotlin.collections.Iterable#map(*)') or
+    pmd-kotlin:matchesSig('kotlin.collections.Iterable#mapNotNull(*)') or
+    pmd-kotlin:matchesSig('kotlin.collections.Iterable#filter(*)') or
+    pmd-kotlin:matchesSig('kotlin.collections.Iterable#filterNot(*)') or
+    pmd-kotlin:matchesSig('kotlin.collections.Iterable#flatMap(*)') or
+    pmd-kotlin:matchesSig('kotlin.collections.Iterable#sorted(*)') or
+    pmd-kotlin:matchesSig('kotlin.collections.Iterable#sortedBy(*)') or
+    pmd-kotlin:matchesSig('kotlin.collections.Iterable#distinct(*)')
+  ]
+  (: with three or more list creating operations before a possible asSequence() :)
+  [count(PostfixUnarySuffix[NavigationSuffix/SimpleIdentifier/T-Identifier/@Text = ('map', 'mapNotNull', 'filter', 'filterNot', 'flatMap', 'sorted', 'sortedBy', 'distinct', 'take', 'drop', 'reversed')]
+      [not(preceding-sibling::PostfixUnarySuffix[NavigationSuffix/SimpleIdentifier/T-Identifier/@Text = 'asSequence'])]) >= 3]
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+fun example(list: List<Int>) {
+    val bad = list.map { it + 1 }.filter { it > 2 }.map { it * 2 } // bad: two intermediate lists
+    val good = list.asSequence().map { it + 1 }.filter { it > 2 }.map { it * 2 }.toList()
+}
+]]>
         </example>
     </rule>
 
@@ -5285,6 +5513,75 @@ class ClientFactory {
 
 <!-- END Included file 'remotingnextgen.xml' -->
 <!-- BEGIN Included file 'common.xml' -->
+    <rule name="AvoidBoxedPrimitiveArray" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="Array of a primitive type boxes each element. Use the primitive array like IntArray."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/KotlinCodePerformance.md#kp02">
+        <description>Problem: Array&lt;Int&gt; and the like hold a boxed object per element: more memory, more garbage collection and an extra indirection on each access.&#13;
+            Solution: Use IntArray, LongArray, DoubleArray, etc. when the elements are never null.&#13;
+            Limitation: the element types are recognized by name, a nullable element type (Array&lt;Int?&gt;) is not reported since it needs the boxes. Similar to detekt rule ArrayPrimitive.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="xpath">
+                <value><![CDATA[
+//SimpleUserType[SimpleIdentifier/T-Identifier/@Text = 'Array']
+  (: one type argument, a non nullable primitive type: Type/TypeReference, a nullable one is Type/NullableType :)
+  [TypeArguments/TypeProjection/Type/TypeReference/UserType/SimpleUserType
+     /SimpleIdentifier/T-Identifier/@Text = ('Int', 'Long', 'Short', 'Byte', 'Char', 'Boolean', 'Float', 'Double')]
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+class Example {
+    private val bad: Array<Int> = arrayOf(1, 2) // bad: boxes each Int
+    private val good: IntArray = intArrayOf(1, 2)
+}
+]]>
+        </example>
+    </rule>
+
+    <rule name="AvoidSpreadOperator" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="The spread operator copies the whole array on each call."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/KotlinCodePerformance.md#kp01">
+        <description>Problem: Passing an array with the spread operator (*array) to a vararg parameter copies the whole array on each call.&#13;
+            Solution: Avoid the vararg, for example accept a List or an Array parameter, or create the array in the call: the compiler does not copy the result of arrayOf(..) and the primitive array functions like intArrayOf(..).&#13;
+            Limitation: the array creation functions are recognized by name. Similar to detekt rule SpreadOperator.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: a spread argument: the * is a direct child of the argument, not a multiplication inside the expression :)
+//ValueArgument[T-MULT]
+  (: no problem if the spread is directly an array creation call, the compiler does not copy that :)
+  [not((Expression//PostfixUnaryExpression)[1]
+        [PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ('arrayOf', 'arrayOfNulls', 'emptyArray', 'intArrayOf', 'longArrayOf',
+            'shortArrayOf', 'byteArrayOf', 'charArrayOf', 'booleanArrayOf', 'floatArrayOf', 'doubleArrayOf')]
+        [not(PostfixUnarySuffix[NavigationSuffix])])]
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+fun take(vararg names: String) {}
+
+fun bad(names: Array<String>) {
+    take(*names) // bad: copies the array
+}
+
+fun good(a: String, b: String) {
+    take(a, b)
+    take(*arrayOf(a, b)) // not copied
+}
+]]>
+        </example>
+    </rule>
+
     <rule name="LimitNestingInLambdas"
           class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
           language="kotlin"

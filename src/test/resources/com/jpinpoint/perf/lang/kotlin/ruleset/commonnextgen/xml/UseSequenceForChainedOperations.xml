@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>Violation: three or more chained collection operations on a collection create an intermediate list each</description>
+        <expected-problems>14</expected-problems>
+        <expected-linenumbers>3,4,5,6,10,11,12,13,14,15,16,17,18,19</expected-linenumbers>
+        <code><![CDATA[
+class Chains {
+    fun bad(list: List<Int>, set: Set<String>) {
+        val a = list.map { it + 1 }.filter { it > 2 }.map { it * 2 } // bad
+        val b = list.filter { it > 1 }.distinct().sorted() // bad
+        val c = set.map { it.length }.filter { it > 1 }.take(3).drop(1) // bad
+        val d = list // bad, reported on the start of the chain
+            .map { it + 1 }
+            .filter { it > 2 }
+            .map { it * 2 }
+        val e = list.sortedBy { it }.reversed().take(2).toList() // bad
+        val f = listOf(1, 2, 3).filterNot { it > 1 }.mapNotNull { it }.flatMap { listOf(it) } // bad
+        val g = list.map { it }.take(1).drop(1) // bad
+        val h = list.mapNotNull { it }.take(1).drop(1) // bad
+        val i = list.filter { it > 1 }.take(1).drop(1) // bad
+        val j = list.filterNot { it > 1 }.take(1).drop(1) // bad
+        val k = list.flatMap { listOf(it) }.take(1).drop(1) // bad
+        val l = list.sorted().take(1).drop(1) // bad
+        val m = list.sortedBy { it }.take(1).drop(1) // bad
+        val n = list.distinct().take(1).drop(1) // bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: fewer than three operations, a sequence, or a chain that switches to a sequence first</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class NoChains {
+    fun good(list: List<Int>, seq: Sequence<Int>) {
+        val a = list.map { it + 1 }.filter { it > 2 }
+        val b = list.asSequence().map { it + 1 }.filter { it > 2 }.map { it * 2 }.toList()
+        val c = seq.map { it + 1 }.filter { it > 2 }.map { it * 2 }.toList()
+        val d = list.map { it + 1 }.size
+        val e = list.map { it + 1 }.asSequence().filter { it > 2 }.map { it * 2 }.toList()
+        val f = list.map { it + 1 }.joinToString().length
+        val g = list.forEach { println(it) }
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: user defined operations with the same names</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Own {
+    fun map(f: (Int) -> Int): Own = this
+    fun filter(f: (Int) -> Boolean): Own = this
+
+    fun good(own: Own) {
+        val a = own.map { it + 1 }.filter { it > 1 }.map { it * 2 }
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (documents current behavior, not necessarily ideal): a chain that starts on a Map is reported, but only because the later list operation (distinct) is recognized as an operation on an Iterable. Map.filter and Map.map themselves are not recognized. If this changes, decide on purpose.</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class MapChain {
+    fun pin(depots: Map<Int, String>) {
+        val a = depots.filter { it.key > 1 }.map { it.value }.distinct() // bad, reported via distinct
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (documents a known limitation): a chain with only take, drop and reversed is not reported, because the type check needs one of map, mapNotNull, filter, filterNot, flatMap, sorted, sortedBy or distinct. If this changes, decide on purpose.</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class OnlySlices {
+    fun pin(list: List<Int>) {
+        val a = list.take(5).drop(1).reversed()
+    }
+}
+]]></code>
+    </test-code>
+
+</test-data>

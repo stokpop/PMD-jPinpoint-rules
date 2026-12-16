@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>Violation: flatMap only to count the elements</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>3,4,6</expected-linenumbers>
+        <code><![CDATA[
+class FlatMaps {
+    fun bad(lists: List<List<Int>>, items: Set<Holder>) {
+        val a = lists.flatMap { it }.size // bad
+        val b = items.flatMap { it.values }.count() // bad
+        val c = lists
+            .flatMap { it } // bad
+            .size
+    }
+    class Holder(val values: List<Int>)
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: flatMap result used, size of something else, sequences</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class NoFlatMaps {
+    fun good(lists: List<List<Int>>, seq: Sequence<List<Int>>) {
+        val a = lists.flatMap { it }
+        val b = lists.flatMap { it }.count { it > 1 }
+        val c = lists.flatMap { it }.map { it * 2 }.size
+        val d = lists.sumOf { it.size }
+        val f = lists.flatMap { it }.count({ it > 1 })
+        val e = seq.flatMap { it }.count()
+    }
+}
+]]></code>
+    </test-code>
+
+</test-data>

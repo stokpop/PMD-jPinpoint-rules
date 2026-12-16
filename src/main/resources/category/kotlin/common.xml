@@ -849,4 +849,73 @@ class Foo {
         </example>
     </rule>
 
+    <rule name="AvoidSpreadOperator" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="The spread operator copies the whole array on each call."
+          externalInfoUrl="${doc_root}/KotlinCodePerformance.md#kp01">
+        <description>Problem: Passing an array with the spread operator (*array) to a vararg parameter copies the whole array on each call.&#13;
+            Solution: Avoid the vararg, for example accept a List or an Array parameter, or create the array in the call: the compiler does not copy the result of arrayOf(..) and the primitive array functions like intArrayOf(..).&#13;
+            Limitation: the array creation functions are recognized by name. Similar to detekt rule SpreadOperator.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: a spread argument: the * is a direct child of the argument, not a multiplication inside the expression :)
+//ValueArgument[T-MULT]
+  (: no problem if the spread is directly an array creation call, the compiler does not copy that :)
+  [not((Expression//PostfixUnaryExpression)[1]
+        [PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ('arrayOf', 'arrayOfNulls', 'emptyArray', 'intArrayOf', 'longArrayOf',
+            'shortArrayOf', 'byteArrayOf', 'charArrayOf', 'booleanArrayOf', 'floatArrayOf', 'doubleArrayOf')]
+        [not(PostfixUnarySuffix[NavigationSuffix])])]
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+fun take(vararg names: String) {}
+
+fun bad(names: Array<String>) {
+    take(*names) // bad: copies the array
+}
+
+fun good(a: String, b: String) {
+    take(a, b)
+    take(*arrayOf(a, b)) // not copied
+}
+]]>
+        </example>
+    </rule>
+
+    <rule name="AvoidBoxedPrimitiveArray" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="kotlin"
+          message="Array of a primitive type boxes each element. Use the primitive array like IntArray."
+          externalInfoUrl="${doc_root}/KotlinCodePerformance.md#kp02">
+        <description>Problem: Array&lt;Int&gt; and the like hold a boxed object per element: more memory, more garbage collection and an extra indirection on each access.&#13;
+            Solution: Use IntArray, LongArray, DoubleArray, etc. when the elements are never null.&#13;
+            Limitation: the element types are recognized by name, a nullable element type (Array&lt;Int?&gt;) is not reported since it needs the boxes. Similar to detekt rule ArrayPrimitive.  (jpinpoint-rules)</description>
+        <priority>3</priority>
+        <properties>
+            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="xpath">
+                <value><![CDATA[
+//SimpleUserType[SimpleIdentifier/T-Identifier/@Text = 'Array']
+  (: one type argument, a non nullable primitive type: Type/TypeReference, a nullable one is Type/NullableType :)
+  [TypeArguments/TypeProjection/Type/TypeReference/UserType/SimpleUserType
+     /SimpleIdentifier/T-Identifier/@Text = ('Int', 'Long', 'Short', 'Byte', 'Char', 'Boolean', 'Float', 'Double')]
+]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+class Example {
+    private val bad: Array<Int> = arrayOf(1, 2) // bad: boxes each Int
+    private val good: IntArray = intArrayOf(1, 2)
+}
+]]>
+        </example>
+    </rule>
+
 </ruleset>

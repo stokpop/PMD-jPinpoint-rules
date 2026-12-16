@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>Violation: primitive array constructor with a lambda that returns the default value</description>
+        <expected-problems>8</expected-problems>
+        <expected-linenumbers>3,4,5,6,7,8,9,10</expected-linenumbers>
+        <code><![CDATA[
+class Arrays {
+    fun bad() {
+        val a = IntArray(10) { 0 } // bad
+        val b = LongArray(10) { 0L } // bad
+        val c = DoubleArray(10) { 0.0 } // bad
+        val d = FloatArray(10) { 0f } // bad
+        val e = BooleanArray(10) { false } // bad
+        val f = ShortArray(10) { 0 } // bad
+        val g = ByteArray(10) { 0 } // bad
+        val h = CharArray(10) { '\u0000' } // bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: no lambda, other values, the index, or more statements</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+fun compute(x: Int): Int = x
+
+class GoodArrays {
+    fun good(n: Int) {
+        val a = IntArray(10)
+        val b = IntArray(10) { 1 }
+        val c = IntArray(10) { it }
+        val d = LongArray(10) { 1L }
+        val e = DoubleArray(10) { 0.5 }
+        val f = BooleanArray(10) { true }
+        val g = IntArray(10) {
+            println("side effect")
+            0
+        }
+        val h = IntArray(n) { n }
+        val j = IntArray(n) { 0 + it }
+        val k = IntArray(n) { compute(0) }
+        val l = IntArray(n) { 0.coerceAtLeast(1) }
+        val m = IntArray(n) { 0.toInt() }
+        val i = arrayOfNulls<Int>(10)
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: a user defined function with the same name</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+fun IntArray(size: String, init: (Int) -> Int): String = size
+
+class Own {
+    fun good() {
+        val a = IntArray("x") { 0 }
+    }
+}
+]]></code>
+    </test-code>
+
+</test-data>
