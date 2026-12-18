@@ -1741,11 +1741,11 @@ when (type) {
     <rule name="ImplementEqualsHashCodeOnValueObjects"
           class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
           language="kotlin"
-          message="Regular value objects with multiple properties should implement equals and hashCode, or be a data class."
+          message="Regular value objects with multiple properties should implement equals and hashCode. Make it an immutable data class."
           externalInfoUrl="${doc_root}/JavaCodeQuality.md#ssw01">
         <description>Problem: regular value objects with multiple properties but no equals/hashCode are easy to misuse in collections and comparisons.
-            Solution: use a Kotlin data class or implement equals and hashCode explicitly.
-            A class is seen as a value object if it has two or more public properties and either no functions or a toString. Classes with other functions and no toString, like services and tests, are not reported: a limitation. (jpinpoint-rules)</description>
+            Solution: use an immutable Kotlin data class or implement equals and hashCode explicitly.
+            A class is seen as a value object if it has two or more public stored immutable (val) properties, no public property of a Mutable or Atomic type, and either no functions or a toString. A class that delegates an interface with by is not reported. Classes with other functions and no toString, like services and tests, are not reported: a limitation. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
             <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
@@ -1765,12 +1765,20 @@ when (type) {
     and not(pmd-kotlin:hasAnnotation('jakarta.persistence.Entity'))
     and not(pmd-kotlin:hasAnnotation('javax.persistence.Entity'))
     and not(.//DelegationSpecifier[pmd-kotlin:typeIs('java.lang.Throwable')])
-    (: evidence of a value object: two or more public stored properties, from the constructor (val or var) or the body.
-       Private and protected ones are internal state, lateinit and delegated ones are injected or computed. :)
+    (: a class that delegates an interface with by (Fix by Impl()) has its behavior in the delegate :)
+    and not(DelegationSpecifiers//ExplicitDelegation)
+    (: A public Mutable* or Atomic* typed property (MutableState, MutableList, AtomicInteger, ...) makes it a state holder with identity, not a value object.
+       The declared type is checked, an inferred mutable type is not recognized. :)
+    and not(PrimaryConstructor//ClassParameter[T-VAL or T-VAR][not(Modifiers//T-PRIVATE or Modifiers//T-PROTECTED)]
+            [matches((Type//UserType)[1]/SimpleUserType[last()]/SimpleIdentifier/T-Identifier/@Text, '^(Mutable|Atomic)')]
+        or ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration[not(Modifiers//T-PRIVATE or Modifiers//T-PROTECTED)]
+            [matches((VariableDeclaration/Type//UserType)[1]/SimpleUserType[last()]/SimpleIdentifier/T-Identifier/@Text, '^(Mutable|Atomic)')])
+    (: evidence of a value object: two or more public immutable stored properties, from the constructor or the body.
+       Not counted: var (also lateinit), private and protected properties, delegated ones and ones with a getter (computed, no stored value). :)
     and (
-        count(PrimaryConstructor//ClassParameter[T-VAL or T-VAR][not(Modifiers//T-PRIVATE or Modifiers//T-PROTECTED)])
-        + count(ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration
-            [not(Modifiers//T-PRIVATE or Modifiers//T-PROTECTED or Modifiers//T-LATEINIT)][not(PropertyDelegate)])
+        count(PrimaryConstructor//ClassParameter[T-VAL][not(Modifiers//T-PRIVATE or Modifiers//T-PROTECTED)])
+        + count(ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration[T-VAL]
+            [not(Modifiers//T-PRIVATE or Modifiers//T-PROTECTED)][not(PropertyDelegate)][not(Getter)])
     ) >= 2
     (: and it is a plain data holder, without functions, or it has a toString: the author sees it as a value.
        A class with other functions and no toString looks like a service or a test, and is not reported. :)

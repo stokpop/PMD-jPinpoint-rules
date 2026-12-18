@@ -529,4 +529,214 @@ class ARestController(val a: Int, val b: Int)
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>good: only var properties: a class with mutable state is not seen as a value object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class MutablePoint(var x: Int, var y: Int)
+
+class MutableBody {
+    var first: String = ""
+    var last: String = ""
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: immutable val properties, also with immutable collection types, are counted</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class Immutable(val names: List<String>, val index: Map<String, Int>)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: val properties with a mutable declared type are state holders, not values (Mutable and Atomic prefix, also nullable and qualified)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class MutableState<T>(var value: T)
+class MutableStateFlow<T>(var value: T)
+
+class StateHolder(
+    val state: MutableState<Int>,
+    val flow: MutableStateFlow<String>,
+    val items: MutableList<String>,
+    val counter: java.util.concurrent.atomic.AtomicInteger,
+    val maybe: MutableMap<String, Int>?
+)
+
+class BodyHolder {
+    val state: MutableState<Int> = MutableState(1)
+    val items: MutableList<String> = mutableListOf()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (documents a known limitation): a mutable type that is only inferred, not declared, is not recognized: the property is counted</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class Inferred {
+    val items = mutableListOf<String>()
+    val name: String = ""
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: a mutable property next to two immutable ones does not hide the value object</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class OneVar(val a: Int, val b: Int, var c: Int) {
+    override fun toString(): String = "$a $b $c"
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: one immutable property and one atomic property are not two values: Atomic is not counted, in the constructor (simple and qualified name) and in the body</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.concurrent.atomic.AtomicInteger
+
+class CtorAtomic(val a: Int, val c: AtomicInteger)
+
+class CtorQualifiedAtomic(val a: Int, val c: java.util.concurrent.atomic.AtomicInteger)
+
+class BodyAtomic {
+    val a: Int = 1
+    val c: AtomicInteger = AtomicInteger()
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: a class with a public state holder property (Mutable or Atomic type) is a state holder with identity, also with immutable data next to it</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.concurrent.atomic.AtomicInteger
+
+class MutableState<T>(var value: T)
+
+class StateHolder(
+    val state: MutableState<Int>,
+    val names: List<String>,
+    val indices: List<Int>
+)
+
+class AtomicHolder(val counter: AtomicInteger, val name: String, val id: Int)
+
+class BodyHolder {
+    val items: MutableList<String> = mutableListOf()
+    val name: String = ""
+    val id: Int = 0
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: a private mutable holder is internal state, it does not hide the public immutable values</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class PrivateState(private val items: MutableList<String>, val name: String, val id: Int)
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: computed properties (with a getter) are no stored values</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Computed {
+    val cores: Int
+        get() = Runtime.getRuntime().availableProcessors()
+
+    val max: Int
+        get() = cores * 2
+
+    val half: Int
+        get() = cores / 2
+}
+
+class OneStored(val x: Int) {
+    val double: Int
+        get() = x * 2
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: computed properties next to two stored values do not hide the value object</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>1</expected-linenumbers>
+        <code><![CDATA[
+class TwoStored(val x: Int, val y: Int) {
+    val sum: Int
+        get() = x + y
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: a public var state holder in the constructor, and a qualified Atomic type in the body, also make a state holder</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class MutableState<T>(var value: T)
+
+class VarStateHolder(var state: MutableState<Int>, val names: List<String>, val indices: List<Int>)
+
+class BodyQualified {
+    val counter: java.util.concurrent.atomic.AtomicInteger = java.util.concurrent.atomic.AtomicInteger()
+    val name: String = ""
+    val id: Int = 0
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>bad: protected or private mutable properties, in the constructor or the body, are internal state: they do not make a state holder</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>3,5,7,11</expected-linenumbers>
+        <code><![CDATA[
+class MutableState<T>(var value: T)
+
+class ProtectedCtor(protected val state: MutableState<Int>, val name: String, val id: Int)
+
+class PrivateCtor(private val state: MutableState<Int>, val name: String, val id: Int)
+
+class ProtectedBody(val name: String, val id: Int) {
+    protected val state: MutableState<Int> = MutableState(1)
+}
+
+class PrivateBody(val name: String, val id: Int) {
+    private val state: MutableState<Int> = MutableState(1)
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>good: a class that delegates an interface with by has its behavior in the delegate, it is no value object; a nested class that delegates does not change the outer class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>12</expected-linenumbers>
+        <code><![CDATA[
+interface Fix {
+    fun apply()
+}
+
+class Impl : Fix {
+    override fun apply() {
+    }
+}
+
+class Keyed(val source: String, val id: String) : Fix by Impl()
+
+class Outer(val name: String, val id: String) {
+    class Inner : Fix by Impl()
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
