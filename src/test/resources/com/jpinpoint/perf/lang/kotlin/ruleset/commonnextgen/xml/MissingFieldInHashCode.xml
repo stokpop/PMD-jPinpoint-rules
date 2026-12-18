@@ -64,4 +64,84 @@ class PlainHashFields(id: String, name: String) {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: a primary constructor property (val or var) used in equals but not in hashCode, in a class and in a data class</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>3,4,13</expected-linenumbers>
+        <code><![CDATA[
+class Subset(
+    val id: String,
+    val name: String, // bad
+    var age: Int, // bad
+) {
+    override fun equals(other: Any?): Boolean = other is Subset && id == other.id && name == other.name && age == other.age
+
+    override fun hashCode(): Int = id.hashCode()
+}
+
+data class DataSubset(
+    val id: String,
+    val name: String, // bad
+) {
+    override fun equals(other: Any?): Boolean {
+        return other is DataSubset && id == other.id && name == other.name
+    }
+
+    override fun hashCode(): Int {
+        return id.hashCode()
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: the same primary constructor properties in equals and hashCode, a property only in hashCode, or a parameter that is no property</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Same(val id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = other is Same && id == other.id && name == other.name
+
+    override fun hashCode(): Int = 31 * id.hashCode() + name.hashCode()
+}
+
+class OnlyInHashCode(val id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = other is OnlyInHashCode && id == other.id
+
+    override fun hashCode(): Int = 31 * id.hashCode() + name.hashCode()
+}
+
+class PlainParameter(id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = other is PlainParameter && name == other.name
+
+    override fun hashCode(): Int = name.hashCode()
+}
+
+class NoHashCode(val id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = other is NoHashCode && id == other.id && name == other.name
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a property of a nested class is checked against the nested class, not the outer class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class Outer(val name: String) {
+    class Inner(name: String, id: String) {
+        private val name = name // bad
+        private val id = id
+
+        override fun equals(other: Any?): Boolean = other is Inner && id == other.id && name == other.name
+
+        override fun hashCode(): Int = id.hashCode()
+    }
+
+    override fun equals(other: Any?): Boolean = other is Outer && name == other.name
+
+    override fun hashCode(): Int = name.hashCode()
+}
+]]></code>
+    </test-code>
+
 </test-data>

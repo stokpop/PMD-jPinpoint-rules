@@ -64,4 +64,125 @@ class PlainEqualsFields(id: String, name: String) {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: a primary constructor property (val) missing in equals, in a class and in a data class, with block and expression bodies</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>3,4,13</expected-linenumbers>
+        <code><![CDATA[
+class Subset(
+    val id: String,
+    val name: String, // bad
+    val age: Int, // bad
+) {
+    override fun equals(other: Any?): Boolean = other is Subset && id == other.id
+
+    override fun hashCode(): Int = id.hashCode()
+}
+
+data class DataSubset(
+    val id: String,
+    val name: String, // bad
+) {
+    override fun equals(other: Any?): Boolean {
+        return other is DataSubset && id == other.id
+    }
+
+    override fun hashCode(): Int {
+        return id.hashCode()
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: all primary constructor properties are used in equals, or the parameter is no property, a var, or there is no equals</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class AllUsed(val id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = other is AllUsed && id == other.id && name == other.name
+
+    override fun hashCode(): Int = 31 * id.hashCode() + name.hashCode()
+}
+
+class PlainParameter(id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = other is PlainParameter && name == other.name
+
+    override fun hashCode(): Int = name.hashCode()
+}
+
+class MutableParameter(val id: String, var cache: String) {
+    override fun equals(other: Any?): Boolean = other is MutableParameter && id == other.id
+
+    override fun hashCode(): Int = id.hashCode()
+}
+
+class NoEquals(val id: String, val name: String)
+
+class ThrowingEquals(val id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = throw UnsupportedOperationException()
+
+    override fun hashCode(): Int = throw UnsupportedOperationException()
+}
+
+class ThrowingBlockEquals(val id: String, val name: String) {
+    override fun equals(other: Any?): Boolean {
+        throw UnsupportedOperationException()
+    }
+
+    override fun hashCode(): Int {
+        throw UnsupportedOperationException()
+    }
+}
+
+class Outer(val id: String) {
+    class Inner(val x: Int) {
+        override fun equals(other: Any?): Boolean = other is Inner && x == other.x
+
+        override fun hashCode(): Int = x
+    }
+
+    override fun equals(other: Any?): Boolean = other is Outer && id == other.id
+
+    override fun hashCode(): Int = id.hashCode()
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: the equals of the own class counts for a constructor property, not the equals of an outer class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+class OuterWithName(val name: String) {
+    class InnerWithName(
+        val id: String,
+        val name: String, // bad: the inner equals is the one that counts, not the outer equals
+    ) {
+        override fun equals(other: Any?): Boolean = other is InnerWithName && id == other.id
+
+        override fun hashCode(): Int = id.hashCode()
+    }
+
+    override fun equals(other: Any?): Boolean = other is OuterWithName && name == other.name
+
+    override fun hashCode(): Int = name.hashCode()
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: a mutable body property (var) is not a constructed value</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class MutableBody(id: String, name: String) {
+    private val id = id
+    var name = name
+
+    override fun equals(other: Any?): Boolean = other is MutableBody && id == other.id
+
+    override fun hashCode(): Int = id.hashCode()
+}
+]]></code>
+    </test-code>
+
 </test-data>

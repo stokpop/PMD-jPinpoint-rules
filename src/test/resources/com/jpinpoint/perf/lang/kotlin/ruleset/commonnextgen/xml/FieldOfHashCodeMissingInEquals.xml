@@ -49,4 +49,93 @@ class GoodEqualsConsistency(id: String, name: String) {
 data class GoodDataFields(val id: String, val name: String)
         ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: a primary constructor property (val or var) used in hashCode but not in equals, in a class and in a data class</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>3,4,13</expected-linenumbers>
+        <code><![CDATA[
+class Subset(
+    val id: String,
+    val name: String, // bad
+    var age: Int, // bad
+) {
+    override fun equals(other: Any?): Boolean = other is Subset && id == other.id
+
+    override fun hashCode(): Int = 31 * (31 * id.hashCode() + name.hashCode()) + age
+}
+
+data class DataSubset(
+    val id: String,
+    val name: String, // bad
+) {
+    override fun equals(other: Any?): Boolean {
+        return other is DataSubset && id == other.id
+    }
+
+    override fun hashCode(): Int {
+        return 31 * id.hashCode() + name.hashCode()
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: the same primary constructor properties in equals and hashCode, a property only in equals, or a parameter that is no property</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Same(val id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = other is Same && id == other.id && name == other.name
+
+    override fun hashCode(): Int = 31 * id.hashCode() + name.hashCode()
+}
+
+class OnlyInEquals(val id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = other is OnlyInEquals && id == other.id && name == other.name
+
+    override fun hashCode(): Int = id.hashCode()
+}
+
+class PlainParameter(id: String, val name: String) {
+    override fun equals(other: Any?): Boolean = other is PlainParameter && name == other.name
+
+    override fun hashCode(): Int = name.hashCode() + id.hashCode()
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a property of a nested class is checked against the nested class, not the outer class; no violation for a variable with the same name that is assigned in hashCode</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class Outer(val name: String) {
+    class Inner(name: String, id: String) {
+        private val name = name // bad
+        private val id = id
+
+        override fun equals(other: Any?): Boolean = other is Inner && id == other.id
+
+        override fun hashCode(): Int = 31 * id.hashCode() + name.hashCode()
+    }
+
+    override fun equals(other: Any?): Boolean = other is Outer && name == other.name
+
+    override fun hashCode(): Int = name.hashCode()
+}
+
+class LocalName(id: String) {
+    private val id = id
+    private val result = 1
+
+    override fun equals(other: Any?): Boolean = other is LocalName && id == other.id
+
+    override fun hashCode(): Int {
+        var result = 17
+        result = 31 * result + id.hashCode()
+        return result
+    }
+}
+]]></code>
+    </test-code>
+
 </test-data>

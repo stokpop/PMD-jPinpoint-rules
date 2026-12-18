@@ -1571,22 +1571,16 @@ class Bad(private val name: String) {
             <property name="tags" value="correctness,jpinpoint-rule,performance" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-//PropertyDeclaration[
-    not(ancestor::FunctionBody or ancestor::LambdaLiteral)
-][
-    VariableDeclaration/@Identifier = ancestor::ClassBody[1]//FunctionDeclaration[
-        @Identifier='hashCode' and not(FunctionValueParameters//FunctionValueParameter)
-    ]/FunctionBody//SimpleIdentifier/T-Identifier/@Text
-    and not(
-        VariableDeclaration/@Identifier = ancestor::ClassBody[1]//FunctionDeclaration[
-            @Identifier='equals' and count(FunctionValueParameters//FunctionValueParameter) = 1
-        ]/FunctionBody//SimpleIdentifier/T-Identifier/@Text
-    )
-    and not(
-        VariableDeclaration/@Identifier = ancestor::ClassBody[1]//FunctionDeclaration[
-            @Identifier='hashCode' and not(FunctionValueParameters//FunctionValueParameter)
-        ]/FunctionBody//Assignment//(DirectlyAssignableExpression|AssignableExpression)//T-Identifier/@Text
-    )
+(: properties that take part in object state: properties declared in the body, and primary constructor properties (val or var) :)
+//(PropertyDeclaration[not(ancestor::FunctionBody or ancestor::LambdaLiteral)]
+  | PrimaryConstructor/ClassParameters/ClassParameter[T-VAL or T-VAR])[
+  let $name := (VariableDeclaration/@Identifier, @Identifier)[1],
+      (: the class body: a primary constructor parameter is a child of the class, a body property is in the body :)
+      $body := if (self::ClassParameter) then ancestor::ClassDeclaration[1]/ClassBody else ancestor::ClassBody[1]
+  return
+    $name = $body//FunctionDeclaration[@Identifier='hashCode' and not(FunctionValueParameters//FunctionValueParameter)]/FunctionBody//SimpleIdentifier/T-Identifier/@Text
+    and not($name = $body//FunctionDeclaration[@Identifier='equals' and count(FunctionValueParameters//FunctionValueParameter) = 1]/FunctionBody//SimpleIdentifier/T-Identifier/@Text)
+    and not($name = $body//FunctionDeclaration[@Identifier='hashCode' and not(FunctionValueParameters//FunctionValueParameter)]/FunctionBody//Assignment//(DirectlyAssignableExpression|AssignableExpression)//T-Identifier/@Text)
 ]
                 ]]></value>
             </property>
@@ -1919,28 +1913,17 @@ class GoodKotlinMdc {
             <property name="tags" value="jpinpoint-rule,suspicious" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-//PropertyDeclaration[
-    not(ancestor::FunctionBody or ancestor::LambdaLiteral)
-    and @Mutable = false()
-][
-    ancestor::ClassBody[1]//FunctionDeclaration[
-        @Identifier = 'equals'
-        and count(FunctionValueParameters//FunctionValueParameter) = 1
-        and not(FunctionBody//ThrowExpression)
-    ]
-    and not(
-        let $name := VariableDeclaration/@Identifier
-        return ancestor::ClassBody[1]//FunctionDeclaration[
-            @Identifier = 'equals'
-            and count(FunctionValueParameters//FunctionValueParameter) = 1
-        ]/FunctionBody//SimpleIdentifier/T-Identifier[@Text = $name]
-    )
-    and (
-        let $name := VariableDeclaration/@Identifier
-        return
-            ancestor::ClassDeclaration[1]/PrimaryConstructor//ClassParameter[@Identifier = $name]
-            or ancestor::ClassBody[1]//AnonymousInitializer//SimpleIdentifier/T-Identifier[@Text = $name]
-    )
+(: properties that take part in object state: properties declared in the body, and primary constructor properties (val) :)
+//(PropertyDeclaration[not(ancestor::FunctionBody or ancestor::LambdaLiteral) and @Mutable = false()]
+  | PrimaryConstructor/ClassParameters/ClassParameter[T-VAL])[
+  let $name := (VariableDeclaration/@Identifier, @Identifier)[1],
+      $body := if (self::ClassParameter) then ancestor::ClassDeclaration[1]/ClassBody else ancestor::ClassBody[1]
+  return
+    exists($body//FunctionDeclaration[@Identifier='equals' and count(FunctionValueParameters//FunctionValueParameter) = 1 and not(FunctionBody//JumpExpression[T-THROW])])
+    and not($name = $body//FunctionDeclaration[@Identifier='equals' and count(FunctionValueParameters//FunctionValueParameter) = 1]/FunctionBody//SimpleIdentifier/T-Identifier/@Text)
+    (: a body property must be initialized from a constructor parameter or in an init block, a constructor property is that already :)
+    and (ancestor::ClassDeclaration[1]/PrimaryConstructor//ClassParameter[@Identifier = $name]
+        or $body//AnonymousInitializer//SimpleIdentifier/T-Identifier[@Text = $name])
 ]
                 ]]></value>
             </property>
@@ -1965,28 +1948,15 @@ class Bad(id: String, name: String) {
             <property name="tags" value="jpinpoint-rule,performance" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-//PropertyDeclaration[
-    not(ancestor::FunctionBody or ancestor::LambdaLiteral)
-][
-    ancestor::ClassBody[1]//FunctionDeclaration[
-        @Identifier = 'hashCode'
-        and not(FunctionValueParameters//FunctionValueParameter)
-    ]
-    and (
-        let $name := VariableDeclaration/@Identifier
-        return count(
-            ancestor::ClassBody[1]//FunctionDeclaration[
-                @Identifier = 'equals'
-                and count(FunctionValueParameters//FunctionValueParameter) = 1
-            ]/FunctionBody//SimpleIdentifier/T-Identifier[@Text = $name]
-        ) > 0
-        and count(
-            ancestor::ClassBody[1]//FunctionDeclaration[
-                @Identifier = 'hashCode'
-                and not(FunctionValueParameters//FunctionValueParameter)
-            ]/FunctionBody//SimpleIdentifier/T-Identifier[@Text = $name]
-        ) = 0
-    )
+(: properties that take part in object state: properties declared in the body, and primary constructor properties (val or var) :)
+//(PropertyDeclaration[not(ancestor::FunctionBody or ancestor::LambdaLiteral)]
+  | PrimaryConstructor/ClassParameters/ClassParameter[T-VAL or T-VAR])[
+  let $name := (VariableDeclaration/@Identifier, @Identifier)[1],
+      $body := if (self::ClassParameter) then ancestor::ClassDeclaration[1]/ClassBody else ancestor::ClassBody[1]
+  return
+    exists($body//FunctionDeclaration[@Identifier='hashCode' and not(FunctionValueParameters//FunctionValueParameter)])
+    and count($body//FunctionDeclaration[@Identifier='equals' and count(FunctionValueParameters//FunctionValueParameter) = 1]/FunctionBody//SimpleIdentifier/T-Identifier[@Text = $name]) > 0
+    and count($body//FunctionDeclaration[@Identifier='hashCode' and not(FunctionValueParameters//FunctionValueParameter)]/FunctionBody//SimpleIdentifier/T-Identifier[@Text = $name]) = 0
 ]
                 ]]></value>
             </property>
