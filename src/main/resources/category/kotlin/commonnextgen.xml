@@ -744,26 +744,32 @@ class FooGood {
             <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
-(: Branch 1: Regex constructor — uses @Identifier on PrimaryExpression; matchesSig has column-range bug on multi-line PUEs :)
+(: Branch 1: Regex constructor, matched by signature :)
 //PostfixUnaryExpression[
     (ancestor::FunctionBody or ancestor::LambdaLiteral)
-    and PrimaryExpression[SimpleIdentifier/*/@Text='Regex']
+    (: the Regex constructor call by type, so an own class named Regex is skipped and an import alias is found.
+       The call is directly on the primary expression, the other conditions look at the first suffix. :)
+    and PostfixUnarySuffix[1]/CallSuffix
+    and pmd-kotlin:matchesSig('kotlin.text.Regex#<init>(*)')
     (: not called on fun parameter :)
-    and not(.//CallSuffix//PrimaryExpression//T-Identifier[
+    and not(PostfixUnarySuffix[1]/CallSuffix//PrimaryExpression//T-Identifier[
         @Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/*/@Text])
     (: not called on 'dynamic' function call — from outer PUE: chain-call + Regex-call + inner-call = 3 levels :)
     and not(ancestor::PostfixUnaryExpression/PostfixUnarySuffix/CallSuffix//CallSuffix//CallSuffix)
-    (: not if based on local variable initialized by fun parameter :)
-    and not(ancestor::CallSuffix//PostfixUnaryExpression/PrimaryExpression[SimpleIdentifier/*/@Text =
-        ancestor::FunctionBody//PropertyDeclaration/VariableDeclaration/@Identifier])
+    (: not if an argument of the Regex call is a local variable initialized from a fun parameter, also in a template. One level only. :)
+    and not(PostfixUnarySuffix[1]/CallSuffix//PrimaryExpression/SimpleIdentifier/*[
+        @Text = ancestor::FunctionBody//PropertyDeclaration[
+            .//PrimaryExpression/SimpleIdentifier/*/@Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/*/@Text
+            or .//LineStringContent/T-LineStrRef/@Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)
+        ]/VariableDeclaration/@Identifier])
     (: not param in String template in fun parameter :)
-    and not(.//CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
+    and not(PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
        @Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)])
     (: not param in String template of class var field :)
-    and not(.//CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
+    and not(PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
        @Text = ancestor::ClassDeclaration//PropertyDeclaration[@Mutable = true()]//SimpleIdentifier/T-Identifier/concat('$', @Text)])
     (: not param in String concatenation of class var field :)
-    and not(.//CallSuffix/ValueArguments/ValueArgument[//LineStringLiteral]//AdditiveExpression/MultiplicativeExpression//SimpleIdentifier/T-Identifier[
+    and not(PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument[//LineStringLiteral]//AdditiveExpression/MultiplicativeExpression//SimpleIdentifier/T-Identifier[
        @Text = ancestor::ClassDeclaration//PropertyDeclaration[@Mutable = true()]//VariableDeclaration/@Identifier])
 ]
 
