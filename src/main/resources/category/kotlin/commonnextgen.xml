@@ -760,13 +760,13 @@ class FooGood {
     and not(PostfixUnarySuffix[1]/CallSuffix//PrimaryExpression/SimpleIdentifier/*[
         @Text = ancestor::FunctionBody//PropertyDeclaration[
             .//PrimaryExpression/SimpleIdentifier/*/@Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/*/@Text
-            or .//LineStringContent/T-LineStrRef/@Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)
+            or .//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)/@Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)
         ]/VariableDeclaration/@Identifier])
     (: not param in String template in fun parameter :)
-    and not(PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
+    and not(PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)[
        @Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)])
     (: not param in String template of class var field :)
-    and not(PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
+    and not(PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)[
        @Text = ancestor::ClassDeclaration//PropertyDeclaration[@Mutable = true()]//SimpleIdentifier/T-Identifier/concat('$', @Text)])
     (: not param in String concatenation of class var field :)
     and not(PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument[//LineStringLiteral]//AdditiveExpression/MultiplicativeExpression//SimpleIdentifier/T-Identifier[
