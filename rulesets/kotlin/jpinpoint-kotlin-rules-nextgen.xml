@@ -703,7 +703,10 @@ fun good(code: String) = Status.values().firstOrNull { it.code == code } // ok: 
     and not(.//PostfixUnaryExpression[pmd-kotlin:matchesSig('java.util.regex.Pattern#compile(*)')])
 (: check for variables $action or ${action} in String of compile() call (first in possible call chain): allow dynamic input :)
     and not(
-        let $params := ancestor::FunctionDeclaration//FunctionValueParameter/Parameter/SimpleIdentifier/*/@Text
+        (: fun parameters, named lambda parameters and the implicit lambda parameter it :)
+        let $params := (ancestor::FunctionDeclaration//FunctionValueParameter/Parameter/SimpleIdentifier/*/@Text,
+                        ancestor::LambdaLiteral/LambdaParameters//VariableDeclaration/SimpleIdentifier/*/@Text,
+                        'it')
         return
             ((.//ValueArgument)[1]//PostfixUnaryExpression//T-Identifier | (.//ValueArgument)[1]//T-LineStrRef)[
                 @Text = $params
