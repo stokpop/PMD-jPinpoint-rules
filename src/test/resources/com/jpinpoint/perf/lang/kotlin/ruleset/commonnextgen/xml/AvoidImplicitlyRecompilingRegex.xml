@@ -857,4 +857,70 @@ class ConstantLocals {
 ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Fix Request: false positive in AvoidImplicitlyRecompilingRegex for Kotlin #688, Regex in @Bean function runs once</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+class RegexFilter(val regex: Regex)
+
+@Configuration
+class FilterConfig {
+
+    @Bean
+    fun expressionBodyFilter() = RegexFilter(Regex("/api/.*"))
+
+    @Bean(name = ["namedFilter"])
+    fun blockBodyFilter(): RegexFilter {
+        return RegexFilter(Regex("/v1/.*"))
+    }
+
+    @Bean
+    fun toRegexFilter() = RegexFilter("/v2/.*".toRegex())
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Regex in a lambda in a @Bean function is not exempt: lambda runs on every call, and a function without @Bean is not exempt</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>9,12,15</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+class RegexFilter(val matcher: (String) -> Boolean)
+
+class FilterConfig {
+
+    @Bean
+    fun lambdaFilter() = RegexFilter { path ->
+        Regex("/api/.*").matches(path) //bad
+    }
+
+    fun plainFilter() = RegexFilter(Regex("/api/.*")::matches) //bad
+
+    @Bean
+    fun lambdaToRegexFilter() = RegexFilter { path -> "/v2/.*".toRegex().matches(path) } //bad
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation, #688): a Regex in a lambda of a @Bean function is still flagged, also when the lambda runs once like in apply. The rule does not know if or how often the lambda is called.</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+class RegexFilter { var pattern: Regex? = null }
+
+class FilterConfig {
+
+    @Bean
+    fun appliedFilter() = RegexFilter().apply { pattern = Regex("/api/.*") } //bad
+}
+]]></code>
+    </test-code>
 </test-data>
