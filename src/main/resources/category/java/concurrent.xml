@@ -196,6 +196,12 @@ class Exporter {
   (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: shared by type, also without a stereotype annotation: servlet filters and interceptors are one instance for all requests :)
+    or pmd-java:typeIs('jakarta.servlet.Filter')
+    or pmd-java:typeIs('javax.servlet.Filter')
+    or pmd-java:typeIs('jakarta.servlet.Servlet')
+    or pmd-java:typeIs('javax.servlet.Servlet')
+    or pmd-java:typeIs('org.springframework.web.servlet.HandlerInterceptor')
     (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
     or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
@@ -274,6 +280,11 @@ class Exporter {
           ancestor::MethodDeclaration[
                 pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Autowired')
                 or (pmd-java:hasAnnotation('javax.annotation.PostConstruct') or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct'))
+                (: lifecycle methods run once, before the first request, like @PostConstruct: Filter.init, GenericFilterBean.initFilterBean, Servlet.init :)
+                or (@Name = 'init' and FormalParameters[@Size = 1]/FormalParameter[pmd-java:typeIs('jakarta.servlet.FilterConfig') or pmd-java:typeIs('javax.servlet.FilterConfig')
+                        or pmd-java:typeIs('jakarta.servlet.ServletConfig') or pmd-java:typeIs('javax.servlet.ServletConfig')])
+                or (@Name = 'init' and FormalParameters[@Size = 0] and ancestor::ClassDeclaration[1][pmd-java:typeIs('jakarta.servlet.GenericServlet') or pmd-java:typeIs('javax.servlet.GenericServlet')])
+                or (@Name = 'initFilterBean' and FormalParameters[@Size = 0] and ancestor::ClassDeclaration[1][pmd-java:typeIs('org.springframework.web.filter.GenericFilterBean')])
                 or pmd-java:hasAnnotation('org.springframework.batch.core.annotation.BeforeStep')
                 or pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Value')
                 or (pmd-java:hasAnnotation('javax.inject.Inject') or pmd-java:hasAnnotation('jakarta.inject.Inject'))
@@ -334,6 +345,12 @@ class MyService {
   (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: shared by type, also without a stereotype annotation: servlet filters and interceptors are one instance for all requests :)
+    or pmd-java:typeIs('jakarta.servlet.Filter')
+    or pmd-java:typeIs('javax.servlet.Filter')
+    or pmd-java:typeIs('jakarta.servlet.Servlet')
+    or pmd-java:typeIs('javax.servlet.Servlet')
+    or pmd-java:typeIs('org.springframework.web.servlet.HandlerInterceptor')
     (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
     or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
@@ -411,7 +428,7 @@ public class RootController {
             (jpinpoint-rules)</description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,data-mix-up" type="String" description="classification"/>
+            <property name="tags" value="data-mix-up,jpinpoint-rule,multi-threading" type="String" description="classification"/>
             <property name="xpath">
                 <value>
                     <![CDATA[
@@ -422,6 +439,12 @@ public class RootController {
    (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: shared by type, also without a stereotype annotation: servlet filters and interceptors are one instance for all requests :)
+    or pmd-java:typeIs('jakarta.servlet.Filter')
+    or pmd-java:typeIs('javax.servlet.Filter')
+    or pmd-java:typeIs('jakarta.servlet.Servlet')
+    or pmd-java:typeIs('javax.servlet.Servlet')
+    or pmd-java:typeIs('org.springframework.web.servlet.HandlerInterceptor')
     (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
     or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
@@ -477,6 +500,11 @@ public class RootController {
      ./VariableDeclarator/VariableId/@Name = ancestor::ClassDeclaration//MethodDeclaration[
         pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Autowired')
         or (pmd-java:hasAnnotation('javax.annotation.PostConstruct') or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct'))
+        (: lifecycle methods run once, before the first request, like @PostConstruct: Filter.init, GenericFilterBean.initFilterBean, Servlet.init :)
+        or (@Name = 'init' and FormalParameters[@Size = 1]/FormalParameter[pmd-java:typeIs('jakarta.servlet.FilterConfig') or pmd-java:typeIs('javax.servlet.FilterConfig')
+                or pmd-java:typeIs('jakarta.servlet.ServletConfig') or pmd-java:typeIs('javax.servlet.ServletConfig')])
+        or (@Name = 'init' and FormalParameters[@Size = 0] and ancestor::ClassDeclaration[1][pmd-java:typeIs('jakarta.servlet.GenericServlet') or pmd-java:typeIs('javax.servlet.GenericServlet')])
+        or (@Name = 'initFilterBean' and FormalParameters[@Size = 0] and ancestor::ClassDeclaration[1][pmd-java:typeIs('org.springframework.web.filter.GenericFilterBean')])
         or pmd-java:hasAnnotation('org.springframework.batch.core.annotation.BeforeStep')
         or pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Value')
         or (pmd-java:hasAnnotation('javax.inject.Inject') or pmd-java:hasAnnotation('jakarta.inject.Inject'))
@@ -589,6 +617,12 @@ class BadMutableTypes {
    (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: shared by type, also without a stereotype annotation: servlet filters and interceptors are one instance for all requests :)
+    or pmd-java:typeIs('jakarta.servlet.Filter')
+    or pmd-java:typeIs('javax.servlet.Filter')
+    or pmd-java:typeIs('jakarta.servlet.Servlet')
+    or pmd-java:typeIs('javax.servlet.Servlet')
+    or pmd-java:typeIs('org.springframework.web.servlet.HandlerInterceptor')
     (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
     or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
@@ -641,6 +675,11 @@ class BadMutableTypes {
           ancestor::MethodDeclaration[
                 pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Autowired')
                 or (pmd-java:hasAnnotation('javax.annotation.PostConstruct') or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct'))
+                (: lifecycle methods run once, before the first request, like @PostConstruct: Filter.init, GenericFilterBean.initFilterBean, Servlet.init :)
+                or (@Name = 'init' and FormalParameters[@Size = 1]/FormalParameter[pmd-java:typeIs('jakarta.servlet.FilterConfig') or pmd-java:typeIs('javax.servlet.FilterConfig')
+                        or pmd-java:typeIs('jakarta.servlet.ServletConfig') or pmd-java:typeIs('javax.servlet.ServletConfig')])
+                or (@Name = 'init' and FormalParameters[@Size = 0] and ancestor::ClassDeclaration[1][pmd-java:typeIs('jakarta.servlet.GenericServlet') or pmd-java:typeIs('javax.servlet.GenericServlet')])
+                or (@Name = 'initFilterBean' and FormalParameters[@Size = 0] and ancestor::ClassDeclaration[1][pmd-java:typeIs('org.springframework.web.filter.GenericFilterBean')])
                 or pmd-java:hasAnnotation('org.springframework.batch.core.annotation.BeforeStep')
                 or pmd-java:hasAnnotation('org.springframework.beans.factory.annotation.Value')
                 or (pmd-java:hasAnnotation('javax.inject.Inject') or pmd-java:hasAnnotation('jakarta.inject.Inject'))
@@ -1417,6 +1456,14 @@ public class Foo {
     (
         (pmd-java:hasAnnotation('org.springframework.stereotype.Service')
             or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+            (: shared by type, also without a stereotype annotation: servlet filters and interceptors are one instance for all requests :)
+            or pmd-java:typeIs('jakarta.servlet.Filter')
+            or pmd-java:typeIs('javax.servlet.Filter')
+            or pmd-java:typeIs('jakarta.servlet.Servlet')
+            or pmd-java:typeIs('javax.servlet.Servlet')
+    or pmd-java:typeIs('jakarta.servlet.Servlet')
+    or pmd-java:typeIs('javax.servlet.Servlet')
+            or pmd-java:typeIs('org.springframework.web.servlet.HandlerInterceptor')
             or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
             or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
             or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
@@ -1802,7 +1849,7 @@ class AvoidMutableCollectionInParallelStreamForEach {
             Solution: Use '@GuardedBy' properly: use a private final lock object constructed with 'new Object()' or 'new Object[0]'; a String literal of the lock name as '@GuardedBy' argument; and use that explicit or 'this' lock with 'synchronized'; or as ReentrantLock with try-finally, or '$lock' or '$LOCK' with lombok '@Synchronized'. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,confusing,pitfall" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule,multi-threading,pitfall" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: GuardedBy argument is not a String Literal :)

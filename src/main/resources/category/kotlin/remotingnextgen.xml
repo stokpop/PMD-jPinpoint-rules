@@ -21,7 +21,7 @@
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,multi-threading,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Constructor call to SaajSoapMessageFactory without TransformerFactory system property fix :)
@@ -458,7 +458,7 @@ class Good {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,memory,performance" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,memory,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -685,7 +685,7 @@ class GoodConnectionConfig {
             Solution: keep these connection establishment timeouts small and explicit. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,sustainability-low,resilience" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,resilience" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //CallSuffix[
@@ -730,7 +730,7 @@ class BadTimeouts {
             Solution: use a closeable client in a use block, or hand it to HttpComponentsClientHttpRequestFactory. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -764,7 +764,7 @@ class ClientFactory {
             Solution: use a constructor that explicitly sets the secure flag. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,pitfall,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -796,7 +796,7 @@ class RouteFactory {
             Solution: either configure the client before construction or use the no arg constructor before calling setHttpClient. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -933,7 +933,7 @@ class AxualBad {
             Solution: create the request factory explicitly and configure the underlying HTTP client directly. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,resilience" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule,performance,suspicious,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -967,7 +967,7 @@ fun bad() {
             Solution: close the ClientHttpResponse explicitly, or use response.use { ... }. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,resilience" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,pitfall,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //IfExpression[
@@ -1085,7 +1085,7 @@ fun good(): ThreadPoolTaskExecutor {
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="jpinpoint-rule,performance,resilience,sustainability-low" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Creations of an Apache HttpClient (v4 and v5) and of its connection manager without pool sizes. Types are resolved, so imports, aliases and

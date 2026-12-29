@@ -67,8 +67,19 @@ class Good {
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-//MethodDeclaration[not(pmd-java:hasAnnotation('javax.annotation.PostConstruct') or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct'))]
 //MethodCall[pmd-java:matchesSig('javax.xml.bind.JAXBContext#newInstance(_*)') or pmd-java:matchesSig('jakarta.xml.bind.JAXBContext#newInstance(_*)')]
+  (: the nearest enclosing method decides, so a call in a nested (anonymous class) method is reported only once :)
+  [ancestor::MethodDeclaration[1][
+      not(pmd-java:hasAnnotation('javax.annotation.PostConstruct') or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct'))
+      (: ThreadLocal.initialValue() override: created once per thread :)
+      and not(@Name='initialValue' and ancestor::*[self::AnonymousClassDeclaration or self::ClassDeclaration][1][pmd-java:typeIs('java.lang.ThreadLocal')])
+  ]]
+  (: Map.computeIfAbsent and ThreadLocal.withInitial: created once per key or once per thread :)
+  [not(ancestor::LambdaExpression/parent::ArgumentList/parent::MethodCall[
+      (pmd-java:matchesSig('java.util.Map#computeIfAbsent(_,_)')
+        (: only a cache when the map outlives the call: not a map in a local variable :)
+        and not(*[1][self::VariableAccess and @Name = ancestor::MethodDeclaration[1]//LocalVariableDeclaration//VariableId/@Name]))
+      or pmd-java:matchesSig('java.lang.ThreadLocal#withInitial(_)')])]
                 ]]></value>
             </property>
         </properties>
@@ -261,7 +272,7 @@ class Good {
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,resilience" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,performance,resilience,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //MethodDeclaration
@@ -650,7 +661,7 @@ public class XMLConversion {
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: bad: HttpClient without HttpComponentsClientHttpRequestFactory :)
@@ -1003,7 +1014,7 @@ class Foo {
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="confusing,jpinpoint-rule,performance,suspicious" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule,performance,suspicious,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ConstructorCall[pmd-java:typeIs("org.springframework.boot.web.client.ClientHttpRequestFactorySupplier")]
@@ -1154,7 +1165,7 @@ public class Foo {
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,sustainability-low,resilience" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,resilience" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: use of field, local var and return statement :)
@@ -1482,7 +1493,7 @@ static {
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,pitfall" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,pitfall,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ConstructorCall[pmd-java:typeIs('org.apache.http.conn.routing.HttpRoute') or pmd-java:typeIs('org.apache.hc.client5.http.HttpRoute')]/ArgumentList[@Size <= 2]
@@ -1525,7 +1536,7 @@ public class Foo {
         </description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,pitfall" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,pitfall,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ClassDeclaration[pmd-java:typeIs('org.springframework.http.client.ClientHttpRequestInterceptor')]
@@ -1580,7 +1591,7 @@ class ValidatingClientHttpRequestInterceptorGoodEx implements ClientHttpRequestI
         </description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,sustainability-low,resilience" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,resilience,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //TypeExpression[pmd-java:typeIs('reactor.netty.resources.ConnectionProvider')]

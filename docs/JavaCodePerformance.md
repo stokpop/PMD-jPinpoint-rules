@@ -2157,6 +2157,7 @@ APIs like `Files.readAllBytes`, `Files.readAllLines`, `Files.readString`, `Input
 `ByteArrayOutputStream.toByteArray`, and `ResizableByteArrayOutputStream.toByteArray` all load entire content into heap memory. 
 This risks OutOfMemoryError, long GC pauses, and slow responses when processing large files.   
 **Note:** Not a problem for small files.
+**Note:** Loading once at startup is not reported, so e.g. a keystore, TLS or other configuration, or an image kept in a field: static initializers and static fields, `@PostConstruct` and `@Bean` methods, the constructor, instance initializers and instance fields of a singleton bean (`@Service`, `@Component`, `@Controller`, `@Repository`, `@RestController`, `@Configuration`), and a stream passed directly to `KeyStore.load` or `CertificateFactory.generateCertificate(s)`. A helper method that is called from there is still reported: suppress that with a comment (e.g. `// only small files: max 1 kB`). Loading into a cache (`computeIfAbsent`, `@Cacheable`) is still reported, a cache without a bound can still grow too large. `ByteArrayOutputStream.toByteArray` and `ByteArrayInputStream` are reported by shape, also when the data is not from a file. A lambda or a method of an anonymous class created there runs later, maybe per request, and is still reported.  
 
 In the next example, there are two large byte arrays in memory: one in baos and the other is the returned byte array since a copy is made in toByteArray().
 
@@ -2585,9 +2586,11 @@ public class StringBuilder{}
 5.  Use package private and @VisibleForTesting for methods used for JUnit only.
 6.  [Documentation on a.i. using final for threads-safety](https://www.securecoding.cert.org/confluence/display/java/TSM03-J.+Do+not+publish+partially+initialized+objects) and from the [JLS](http://docs.oracle.com/javase/specs/jls/se8/html/jls-17.html#jls-17.5): An object is considered to be _completely initialized_ when its constructor finishes. A thread that can only see a reference to an object after that object has been completely initialized is guaranteed to see the correctly initialized values for that object's `final` fields.
 7.  Also [See Java Concurrency In Practice, Chapter 3.5](https://books.google.nl/books?id=EK43StEVfJIC&pg=PA344&lpg=PA344&dq=See+Java+Concurrency+In+Practice,+Chapter+3.5&source=bl&ots=uo0Cw2rRmy&sig=3bythgbuQ6ijOY3vT2oVCGVhd5E&hl=en&sa=X&ved=0ahUKEwi9-8DqyPbTAhVPZlAKHWVBAMMQ6AEITTAH#v=onepage&q=See%20Java%20Concurrency%20In%20Practice%2C%20Chapter%203.5&f=false).
-8.  Kotlin: also subtypes of `jakarta.servlet.Filter`, `javax.servlet.Filter` (e.g. `OncePerRequestFilter`) and `org.springframework.web.servlet.HandlerInterceptor` are treated as shared, by type, also without a stereotype annotation: one instance serves all requests.
-9.  Kotlin: also classes annotated with `@ControllerAdvice`, `@RestControllerAdvice`, the Spring Boot actuator `@Endpoint`, `@WebEndpoint` and `@JmxEndpoint`, and `@Singleton` (`javax.inject` and `jakarta.inject`) are treated as shared.
-10. Kotlin: a `val` of type `MutableList`, `MutableSet` or `MutableMap` (declared or inferred) is reported, unless a thread safe collection is assigned: `ConcurrentHashMap`, `ConcurrentSkipListMap`, `CopyOnWriteArrayList`, `CopyOnWriteArraySet` or a `Collections.synchronizedList/Set/Map` wrapper. Other thread safe collections, e.g. from Guava or a factory method, are not recognized.
+8.  Subtypes of `jakarta.servlet.Filter`, `javax.servlet.Filter` (e.g. `OncePerRequestFilter`), `jakarta.servlet.Servlet`, `javax.servlet.Servlet` (e.g. `HttpServlet`) and `org.springframework.web.servlet.HandlerInterceptor` are treated as shared, by type, also without a stereotype annotation: one instance serves all requests.
+9.  The lifecycle methods `init(FilterConfig)`, `init(ServletConfig)`, `init()` of a `GenericServlet` and `initFilterBean()` of a `GenericFilterBean` are treated like `@PostConstruct` methods: the container calls them once, before the first request, with a happens-before relationship to the request methods (Jakarta Servlet specification, `Servlet.init` and `Filter.init`). Fields assigned there are not reported.
+10. Kotlin: also subtypes of `jakarta.servlet.Filter`, `javax.servlet.Filter` (e.g. `OncePerRequestFilter`) and `org.springframework.web.servlet.HandlerInterceptor` are treated as shared, by type, also without a stereotype annotation: one instance serves all requests.
+11. Kotlin: also classes annotated with `@ControllerAdvice`, `@RestControllerAdvice`, the Spring Boot actuator `@Endpoint`, `@WebEndpoint` and `@JmxEndpoint`, and `@Singleton` (`javax.inject` and `jakarta.inject`) are treated as shared.
+12. Kotlin: a `val` of type `MutableList`, `MutableSet` or `MutableMap` (declared or inferred) is reported, unless a thread safe collection is assigned: `ConcurrentHashMap`, `ConcurrentSkipListMap`, `CopyOnWriteArrayList`, `CopyOnWriteArraySet` or a `Collections.synchronizedList/Set/Map` wrapper. Other thread safe collections, e.g. from Guava or a factory method, are not recognized.
 
 **Example with issues**
 
@@ -3027,6 +3030,23 @@ class IterationsBetter {
 **Observation: A method calls another method of the same Spring bean, and the called method has an annotation that works through a proxy, like `@Transactional`, `@Async`, `@Cacheable`, `@PreAuthorize` or `@CircuitBreaker`.**  
 **Problem:** Spring applies these annotations with a proxy around the bean. A call within the same class (`foo()` or `this.foo()`) goes directly to the target and skips the proxy, so the annotation is silently ignored: no transaction, no caching, no async execution, no retry.  
 **Solution:** Move the called method to another bean, or call it through a self injected proxy (`@Lazy` injection of the own bean type), or restructure the code.  
+**Rule name:** AvoidSelfInvocationOfProxiedMethods.  
+**Annotations:** `@Transactional` (Spring, jakarta and javax), `@Async`, `@Cacheable`, `@CachePut`, `@CacheEvict`, `@Caching`, `@Retryable` (spring-retry and Spring Framework 7), `@ConcurrencyLimit` (Spring Framework 7), Spring Security `@PreAuthorize`, `@PostAuthorize`, `@Secured` and jakarta and javax `@RolesAllowed`, Resilience4j `@CircuitBreaker`, `@Retry`, `@RateLimiter`, `@Bulkhead` and `@TimeLimiter`, Micrometer `@Timed` and `@Observed`.  
+**Note:** Not reported: a call on another bean or on a self injected proxy, a call within a class that is not a Spring bean (a class with `@Service`, `@Component`, `@Controller`, `@Repository` or `@RestController` is a bean), and a `@Transactional` method called from a `@Transactional` method or class when the called method has no settings (the transaction is already open). A different setting like `Propagation.REQUIRES_NEW` is reported, because it is ignored.  
+**Note:** Limitations: the called method is matched by name and number of arguments, so an overload with the same number of arguments may give a false positive. Aspects (`@Aspect`) are not covered, because the advised methods depend on the pointcut. With AspectJ weaving instead of proxies, self-invocation does work: this is not recognized. A call through a method reference is not detected, and neither is a call from a nested class, enum, record or anonymous class to a method of the bean. A call from a constructor or initializer is reported also when the class is `@Transactional`, because construction does not open a transaction. A varargs method is matched when the number of arguments is at least the number of its fixed parameters. A call from a `@PostConstruct` method is always reported, there is no transaction yet; the same holds for `afterPropertiesSet` of `InitializingBean`, which is not recognized. An annotation on the class of the called method (e.g. a class level `@Async`, `@Transactional` with settings, `@PreAuthorize` or `@Timed`) also applies to the called method, but is not seen by the rule, only annotations on the method itself. A `@Transactional` caller is always treated as having a transaction, also with `Propagation.NOT_SUPPORTED`, `NEVER` or `SUPPORTS`, and also in a lambda that runs after the method ended (e.g. a returned `Runnable`): such calls are not reported. A `private`, `final` or `static` method with a proxy annotation is also ignored by Spring, which is a separate check. The annotations are matched by their fully qualified name, so the classes must be on the classpath of the analysis.  
+**Example:**
+```java
+@Service
+class OrderService {
+    void placeOrder() {
+        store(); // bad: the proxy is bypassed, there is no transaction
+    }
+
+    @Transactional
+    public void store() {}
+}
+```
+
 **Rule name:** AvoidSelfInvocationOfProxiedMethods (Kotlin).  
 **Annotations:** `@Transactional` (Spring, jakarta and javax), `@Async`, `@Cacheable`, `@CachePut`, `@CacheEvict`, `@Caching`, `@Retryable` (spring-retry and Spring Framework 7), `@ConcurrencyLimit` (Spring Framework 7), Spring Security `@PreAuthorize`, `@PostAuthorize`, `@Secured` and jakarta and javax `@RolesAllowed`, Resilience4j `@CircuitBreaker`, `@Retry`, `@RateLimiter`, `@Bulkhead` and `@TimeLimiter`, Micrometer `@Timed` and `@Observed`.  
 **Note:** Not reported: a call on another bean or on a self injected proxy, a call within a class that is not a Spring bean, and a `@Transactional` method called from a `@Transactional` method or class when the called method has no settings (the transaction is already open). A different setting like `Propagation.REQUIRES_NEW` is reported, because it is ignored.  
@@ -3440,6 +3460,7 @@ builder.append("ExceptionType: ").append(ex.getClass().getName()).append(", ");
 ```
 
 **Rule name:** AvoidConcatInAppend
+**Note:** Every concatenation that is not a compile time constant is reported, also with a method call or a qualified field, like `builder.append("a" + getName())`. Only the argument of the append call itself is checked. A concatenation in the arguments of another call inside the append argument, like `builder.append(format(a + b))`, or in a lambda there, is not reported: it can not be replaced by an extra append. A concatenation of compile time constants is not reported either, also when the constants are from another class, imported or inherited: the compiler evaluates it. One violation is reported per append call, on the concatenation: also for each append of a chain, and inside lambdas and anonymous classes.  
 
 #### ISU05
 

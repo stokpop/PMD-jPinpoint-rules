@@ -21,7 +21,7 @@
         <description>Problem: A Calendar is a heavyweight object and expensive to create.
             Solution: Use java.time.LocalDateTime or java.time.ZonedDateTime instead.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>3</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,memory,performance,sustainability-medium" type="String" description="classification"/>
@@ -57,7 +57,7 @@ class Foo {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,memory,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -88,10 +88,10 @@ fun goodMs() = System.currentTimeMillis()       // ok
             Problem: java.text.DecimalFormat and java.text.ChoiceFormat are thread-unsafe.
             Solution: usual solution is to create a new local one when needed in a method.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: requires type info on the declaration or initializer expression :)
@@ -140,7 +140,7 @@ class Foo {
             Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ('IntArray', 'LongArray', 'ShortArray', 'ByteArray', 'FloatArray', 'DoubleArray', 'BooleanArray', 'CharArray')]
@@ -224,7 +224,7 @@ when (type) {
             Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: filter on a collection (not on a Sequence), directly followed by a terminal operation without arguments :)
@@ -259,7 +259,7 @@ fun example(list: List<Int>) {
             Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[pmd-kotlin:matchesSig('kotlin.collections.Iterable#flatMap(*)')]
@@ -292,7 +292,7 @@ fun example(lists: List<List<Int>>) {
             Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -327,7 +327,7 @@ fun example(n: Int) {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Runs once when the code is in the body of a singleton @Bean function: nearest code that runs it is that function.
@@ -465,10 +465,10 @@ externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/
             The default constructor of ByteArrayOutputStream creates a 32-byte initial capacity and for StringWriter 16 chars. Problem: Such a small buffer as capacity usually needs several expensive expansions.&#13;
             Solution: Pre-size the ByteArrayOutputStream or StringWriter with an initial capacity such that an expansion is not needed in most cases, typically much larger than 32, for instance, 4096.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -512,6 +512,7 @@ class AvoidInMemoryStreamingDefaultConstructor {
             Limitation: not reported when an overload with the same name and number of parameters exists. (jpinpoint-rules)</description>
         <priority>1</priority>
         <properties>
+            <property name="tags" value="cpu,jpinpoint-rule,memory,performance,pitfall,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -556,7 +557,7 @@ fun recurse(n: Int) {
             Solution: Use streaming APIs end-to-end, do not buffer whole files in memory.
             Note: Not a problem for small files. Use @SuppressWarnings("PMD.AvoidLoadingAllFromFile") then.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,memory,performance,sustainability-medium" type="String" description="classification"/>
@@ -591,7 +592,7 @@ fun good(path: Path) = Files.newInputStream(path).use { it.copyTo(System.out) } 
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //FunctionBody ! (
@@ -713,7 +714,7 @@ fun good(code: String) = Status.values().firstOrNull { it.code == code } // ok: 
             java.util.Pattern objects are thread-safe so they can be shared among threads. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: requires kotlin-type-mapper auxClasspath; matchesSig replaces import filter :)
@@ -777,7 +778,7 @@ internal object Good {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: requires kotlin-type-mapper auxClasspath; matchesSig replaces import filter :)
@@ -852,7 +853,7 @@ object GoodAvoidRecompilingXPathExpressionKt {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value>
                     <![CDATA[
@@ -919,7 +920,7 @@ class Good {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
+            <property name="tags" value="cpu,io,jpinpoint-rule,multi-threading,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -954,7 +955,7 @@ class Good {
             Solution: compare relevant fields directly, or use Kotlin data classes where appropriate. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -984,6 +985,7 @@ class Bad(private val id: String) {
             Solution: move the method to another bean, or call it through a self injected proxy. See the docs for details and limitations. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
+            <property name="tags" value="bad-practice,jpinpoint-rule,suspicious" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Spring beans: self-invocation skips the proxy, so the annotation of the called method has no effect.
@@ -1087,7 +1089,7 @@ open class Foo {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -1128,7 +1130,7 @@ class Foo {
             Solution: Replace StringBuffer by StringBuilder.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,multi-threading,performance,sustainability-low" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: requires type info on the declaration or initializer expression :)
@@ -1163,7 +1165,7 @@ class AvoidStringBuffer {
             Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -1201,7 +1203,7 @@ fun example(i: Int) {
             Solution: use a type with unit semantics, such as kotlin.time.Duration, or encode the unit clearly in the identifier. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PropertyDeclaration[
@@ -1260,7 +1262,7 @@ class Good {
             Solution: use SLF4J placeholders or guard the statement with a log level check. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -1356,7 +1358,7 @@ class Greeter {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: matchesSig for javax.xml.xpath.XPath#compile; report at the T-Identifier token (line of .compile) not the full expression start :)
@@ -1398,7 +1400,7 @@ class Foo {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="for-sonar"/>
             <!--property name="tag" value="performance" type="String" description="for-sonar"/-->
             <property name="xpath">
                 <value><![CDATA[
@@ -1558,7 +1560,7 @@ fun good(path: Path) = BufferedInputStream(Files.newInputStream(path)).use { it.
             Solution: use the same normalization in both equals and hashCode. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="correctness,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="correctness,jpinpoint-rule" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //FunctionDeclaration[
@@ -1601,7 +1603,7 @@ class Bad(private val name: String) {
             Solution: use the same relevant properties in both equals and hashCode. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="correctness,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="correctness,jpinpoint-rule" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: properties that take part in object state: properties declared in the body, and primary constructor properties (val or var) :)
@@ -1678,7 +1680,7 @@ class Bad(private val id: String) {
             A class is seen as a value object if it has two or more public stored immutable (val) properties, no public property of a Mutable or Atomic type, and either no functions or a toString. A class that delegates an interface with by is not reported. Classes with other functions and no toString, like services and tests, are not reported: a limitation. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,unpredictable" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ClassDeclaration[
@@ -1736,7 +1738,7 @@ class Point(val x: Int, val y: Int) // bad: prefer data class
             Solution: use domain specific names that communicate intent. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="bad-practice,confusing,jpinpoint-rule" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (
@@ -1778,7 +1780,7 @@ class BadNames {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,sustainability-medium,cpu" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -1819,7 +1821,7 @@ class PersonSorter {
             Solution: Migrate to java.time for a modern solution with better performance and less memory usage.
             If stuck on Java 6 or 7, ThreeTenBp is the best option; then suppress the violation.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,memory,performance,sustainability-medium" type="String" description="classification"/>
@@ -1849,7 +1851,7 @@ import java.time.LocalDateTime // good
         (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="correctness,jpinpoint-rule,performance" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Select calls to MDC.put(..) - pmd-kotlin:matchesSig identifies org.slf4j.MDC precisely :)
@@ -1978,7 +1980,7 @@ class Bad(id: String, name: String) {
             Solution: use the same relevant properties in equals and hashCode. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: properties that take part in object state: properties declared in the body, and primary constructor properties (val or var) :)
@@ -2011,7 +2013,7 @@ class Bad(id: String, name: String) {
             Solution: prefer comparable key types, or use a TreeMap with an explicit comparator. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PropertyDeclaration[
@@ -2042,7 +2044,7 @@ class BadKey
             Solution: use comparable element types, or use an ordered set with an explicit comparator. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PropertyDeclaration[
@@ -2302,7 +2304,7 @@ import java.util.List // good - java.util is always available
             Nextgen: uses Kotlin type-resolution XPath functions, requires PMD &gt;= 7.28.0.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,sustainability-low,cpu" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: a call chain, executed on a collection (not on a Sequence) :)
@@ -2342,7 +2344,7 @@ fun example(list: List<Int>) {
             Solution: audit suppression annotations and narrow them where possible. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,suspicious" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //StringLiteral[
@@ -2372,7 +2374,7 @@ fun process() {}
             Solution: review and remove these suppressions whenever possible. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="data-mix-up,jpinpoint-rule,suspicious" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //StringLiteral[
@@ -2405,7 +2407,7 @@ fun process() {}
             (jpinpoint-rules)</description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,sustainability-high" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,multi-threading,performance,unpredictable" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //KotlinFile[
@@ -2447,7 +2449,7 @@ class Service(val restTemplate: RestTemplate) {
             The common pool must not be used for blocking calls.&#13;
             Solution: A separate, properly sized, pool of threads (an Executor) should be used for the async calls.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading,performance,pitfall,unpredictable" type="String" description="classification"/>
@@ -2488,7 +2490,7 @@ class Foo {
             Problem: take() stalls indefinitely in case of hanging threads and consumes a thread.&#13;
             Solution: use poll() with a timeout value and handle the timeout.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading,performance,pitfall" type="String" description="classification"/>
@@ -2561,7 +2563,7 @@ class TaskRunner {
             Problem: Stalls indefinitely in case of hanging threads and consumes a thread.&#13;
             Solution: Provide a timeout value and handle the timeout.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading,performance" type="String" description="classification"/>
@@ -2595,7 +2597,7 @@ fun good(complFuture: CompletableFuture<String>): String {
             Problem: Stalls indefinitely in case of hanging thread(s) and consumes a thread.&#13;
             Solution: Provide a timeout before the join and handle the timeout. For example a future.get(timeout, unit), an orTimeout() or a completeOnTimeout(). You may want to use CompletableFuture.allOf() too.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading,performance,pitfall" type="String" description="classification"/>
@@ -2654,7 +2656,7 @@ fun getOrdersGood(futures: List<CompletableFuture<Order>>): List<Order> {
             Solution: Use AtomicInteger or another atomic type, or guard the updates. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,performance,pitfall" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Volatile fields of this class or of an enclosing class (member properties only, not locals of nested scopes).
@@ -2743,7 +2745,7 @@ class Counter {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,multi-threading" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,multi-threading,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -2876,7 +2878,7 @@ class Good {
             (jpinpoint-rules)</description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,multi-threading,pitfall" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //IfExpression[
@@ -3208,7 +3210,7 @@ class Good {
             1. In case you are sure the class is used in a single threaded context only, remove the current use of synchronized and annotate the class with @NotThreadSafe to make this explicit.&#13;
             2. Use @VisibleForTesting for methods (e.g. setters) used for JUnit only.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -3308,7 +3310,7 @@ class Good {
             1. For autowiring/injection, the assignment of the reference is thread safe, so var is acceptable. The unmodifiable/thread-safe requirement for that field still holds. Also make sure no other thread-unsafe assignment is made to that field.&#13;
             2. In case you are sure the Component is used in single threaded context only (e.g. a Tasklet), annotate the class with @NotThreadSafe to make this explicit.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="data-mix-up,jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -3470,7 +3472,7 @@ class MyService {
             3. For autowiring/injection, the assignment of the reference is thread safe, so var is acceptable. The unmodifiable/thread-safe requirement still holds.&#13;
             4. In case you are sure the class is used in single threaded context only, remove the current use of synchronized and annotate the class with @NotThreadSafe to make this explicit.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>3</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -3592,10 +3594,10 @@ class Good {
             3. For autowiring/injection, the assignment of the reference is thread safe, so var is acceptable. The unmodifiable/thread-safe requirement for that field still holds.&#13;
             4. In case you are sure the Component is used in single threaded context only, annotate the class with @NotThreadSafe to make this explicit.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,data-mix-up" type="String" description="classification"/>
+            <property name="tags" value="data-mix-up,jpinpoint-rule,multi-threading" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Kotlin: AvoidUnguardedMutableFieldsInSharedObjects :)
@@ -3759,7 +3761,7 @@ class BadMutableTypes {
             3. For autowiring/injection, the assignment of the reference is thread safe, so var is acceptable.&#13;
             4. In case you are sure the Component is used in single threaded context only, annotate the class with @NotThreadSafe to make this explicit.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="data-mix-up,jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -3876,7 +3878,7 @@ class Good : SomeParent() {
             Solution: keep request data local, immutable, or scope the bean to the request. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="data-mix-up,jpinpoint-rule,multi-threading" type="String" description="classification"/>
+            <property name="tags" value="correctness,data-mix-up,jpinpoint-rule,multi-threading,suspicious" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Same shared-object/scope handling as AvoidNonPrivateFieldsInSharedObjects. See that rule for why
@@ -3971,7 +3973,7 @@ class Bad {
             Solution: Make access thread-safe: synchronize access by a `synchronized(lock)` block with `lock` being a private val field.&#13;
             Note that methods with annotations `@Autowired`, `@PostConstruct`, `@BeforeStep`, `@Value` and `@Inject` are ignored.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -4137,7 +4139,7 @@ class Good {
             Solution: Make access thread-safe: synchronize access by @Synchronized method annotation or a synchronized(this) block.&#13;
             Note that methods with annotations @Autowired, @PostConstruct, @BeforeStep, @Value and @Inject are ignored.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -4242,7 +4244,7 @@ class Good {
             Solution: Only synchronize when the block accesses shared mutable state. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,performance,pitfall" type="String" description="classification"/>
+            <property name="tags" value="confusing,cpu,jpinpoint-rule,multi-threading,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Note: (: isWithin pattern :) pmd-kotlin:isWithin() does not exist in released PMD 7.28.0, experimental/future API.
@@ -4295,10 +4297,10 @@ class SyncService {
             Problem: Wrong use of locking and '@GuardedBy' may result in thread-unsafety and concurrency bugs. It may obstruct other GuardedBy rules which check whether the promise of guarding is actually met, it may disguise high-risk violations.&#13;
             Solution: Use '@GuardedBy' properly: use a private val lock object; a String literal of the lock name as '@GuardedBy' argument; and use that explicit or 'this' lock with 'synchronized'.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,confusing,pitfall" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule,multi-threading,pitfall" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Kotlin: WrongUseOfGuardedBy :)
@@ -4374,7 +4376,7 @@ class RightUseOfGuardedBy {
             Solution: create the request factory explicitly and configure the underlying HTTP client directly. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,resilience" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule,performance,suspicious,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -4438,7 +4440,7 @@ import org.apache.hc.client5.http.classic.HttpClient // good
             Solution: either configure the client before construction or use the no arg constructor before calling setHttpClient. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -4478,10 +4480,10 @@ class ClientFactory {
             SAAJ, set the proper system properties to prevent the excessive class loading.
             Note: Axiom (2.0) is available again in Spring web services, since version 4.1.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,multi-threading,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Constructor call to SaajSoapMessageFactory without TransformerFactory system property fix :)
@@ -4627,7 +4629,7 @@ class Bad {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,memory,performance" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,memory,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -4715,7 +4717,7 @@ class MapperService {
             since they are immutable and therefore thread-safe.
             Exception: convertValue is not provided by ObjectReader/ObjectWriter; suppress the rule in that case.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>3</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -4828,7 +4830,7 @@ class Good {
             Solution: use a constructor that explicitly sets the secure flag. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,pitfall,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -4860,7 +4862,7 @@ class RouteFactory {
             with the poorly performing DatatypeFactory.
             Solution: Add a converter for alternative date handling with java.time.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
@@ -4996,7 +4998,7 @@ class MyFeignClient {
             Solution: Since Gson objects are thread-safe after creation, they can be shared between threads.
             Reuse created instances from a companion object or top-level val.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
@@ -5110,10 +5112,10 @@ fun good(poolMgr: PoolingHttpClientConnectionManager) {
             1. use setConnectionManager and call setMaxTotal and setDefaultMaxPerRoute on that connection manager, or
             2. use no ConnectionManager, call setMaxConnTotal and setMaxConnPerRoute on the client directly (v4 only).
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="jpinpoint-rule,performance,resilience,sustainability-low" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Creations of an Apache HttpClient (v4 and v5) and of its connection manager without pool sizes. Types are resolved, so imports, aliases and
@@ -5200,7 +5202,7 @@ fun bad(): HttpClient =
             Solution: keep these connection establishment timeouts small and explicit. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,sustainability-low,resilience" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,resilience" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //CallSuffix[
@@ -5245,7 +5247,7 @@ class BadTimeouts {
             Solution: close the ClientHttpResponse explicitly, or use response.use { ... }. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,resilience" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,pitfall,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //IfExpression[
@@ -5357,7 +5359,7 @@ class Good {
             they can be shared afterward between requests and reused. Reuse created instances from a companion object
             or top-level val. This includes jacksonObjectMapper() and jsonMapper { }, for Jackson 2 and 3.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
@@ -5446,7 +5448,7 @@ class RetryService {
             Solution: Call setQueueCapacity (or set queueCapacity property), for instance with a value equal to CorePoolSize.
             Note that the pool will only grow beyond CorePoolSize up to MaxPoolSize when the queue is full.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="bad-practice,jpinpoint-rule,memory,performance,sustainability-low" type="String" description="classification"/>
@@ -5497,7 +5499,7 @@ fun good(): ThreadPoolTaskExecutor {
             Solution: use a closeable client in a use block, or hand it to HttpComponentsClientHttpRequestFactory. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -5533,7 +5535,7 @@ class ClientFactory {
             Limitation: the element types are recognized by name, a nullable element type (Array&lt;Int?&gt;) is not reported since it needs the boxes. Similar to detekt rule ArrayPrimitive.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="jpinpoint-rule" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 //SimpleUserType[SimpleIdentifier/T-Identifier/@Text = 'Array']
@@ -5563,7 +5565,7 @@ class Example {
             Limitation: the array creation functions are recognized by name. Similar to detekt rule SpreadOperator.  (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="jpinpoint-rule" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
 (: a spread argument: the * is a direct child of the argument, not a multiplication inside the expression :)
@@ -5606,7 +5608,7 @@ fun good(a: String, b: String) {
             (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="brain-overload,jpinpoint-rule" type="String" description="classification"/>
+            <property name="tags" value="brain-overload,jpinpoint-rule,replaces-sonar-rule" type="String" description="classification"/>
             <property name="param-block-max" value="1" type="String" description="Maximum allowed depth of lambda-with-code-block nesting"/>
             <property name="param-single-max" value="4" type="String" description="Maximum allowed depth of lambda-single-expression nesting"/>
             <property name="param-ignored-annotations" value="Composable" type="String" description="Comma separated simple names of annotations of functions of which the lambdas are ignored, like the Jetpack Compose Composable"/>
@@ -5671,7 +5673,7 @@ class Foo {
             (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="brain-overload,jpinpoint-rule" type="String" description="classification"/>
+            <property name="tags" value="brain-overload,jpinpoint-rule,replaces-sonar-rule" type="String" description="classification"/>
             <property name="param-max" value="5" type="String" description="Maximum number of allowed non-assignment statements"/>
             <property name="param-ignored-annotations" value="Composable" type="String" description="Comma separated simple names of annotations of functions of which the lambdas are ignored, like the Jetpack Compose Composable"/>
             <property name="xpath">
@@ -5734,7 +5736,7 @@ class Foo {
             Solution: Netflix recommends to use open source alternatives like resilience4j. (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="deprecated,jpinpoint-rule" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: check if javax.xml.xpath imports exists as filter for same named classes in other packages :)
@@ -5756,10 +5758,10 @@ class Foo {
             Problem: NTLM authenticated connections and SSL/TLS connections with client certificate authentication are stateful: they have a specific user identity/security context per session. If HttpClients have enabled connection state tracking which is the default, established TLS connections will not be reused because it is assumed that the user identity or security context may differ.
             Then performance will suffer due to a full TLS handshake for each request.&#13;
             Solution: HttpClients should disable connection state tracking in order to reuse TLS connections, since service calls for one pool have the same user identity/security context for all sessions. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
-            <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (:locally created http client builder without disableConnectionState :)
@@ -5799,7 +5801,7 @@ class Foo {
             Solution: Set the timeouts explicitly to proper reasoned values. See best practice values via the link. Use
             the setDefaultRequestConfig with a method with a RequestConfig object on HttpClient builders to set the
             timeouts. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="io,jpinpoint-rule,performance,pitfall,resilience" type="String" description="classification"/>
@@ -5898,10 +5900,10 @@ class GoodHttpClientV5 {
             This is often too high, leading to unnecessary long waiting times.
             Solution: Define both `maxConnections` and `pendingAcquireTimeout` with proper values, for instance, `50` and `300 [ms]` respectively.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="io,jpinpoint-rule,performance,sustainability-low,resilience" type="String" description="classification"/>
+            <property name="tags" value="io,jpinpoint-rule,performance,resilience,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ImportHeader[

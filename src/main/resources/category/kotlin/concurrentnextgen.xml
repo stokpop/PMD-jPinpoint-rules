@@ -16,7 +16,7 @@
             Solution: Only synchronize when the block accesses shared mutable state. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,performance,pitfall" type="String" description="classification"/>
+            <property name="tags" value="confusing,cpu,jpinpoint-rule,multi-threading,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Note: (: isWithin pattern :) pmd-kotlin:isWithin() does not exist in released PMD 7.28.0, experimental/future API.
@@ -137,7 +137,7 @@ fun good(complFuture: CompletableFuture<String>): String {
             (jpinpoint-rules)</description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,sustainability-high" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,multi-threading,performance,unpredictable" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //KotlinFile[
@@ -715,7 +715,7 @@ class RootController {
         </description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,data-mix-up" type="String" description="classification"/>
+            <property name="tags" value="data-mix-up,jpinpoint-rule,multi-threading" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Kotlin: AvoidUnguardedMutableFieldsInSharedObjects :)
@@ -1086,7 +1086,7 @@ class Bad {
             Solution: Use AtomicInteger or another atomic type, or guard the updates. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,performance,pitfall" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Volatile fields of this class or of an enclosing class (member properties only, not locals of nested scopes).
@@ -1571,7 +1571,7 @@ class Good {
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,confusing,pitfall" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule,multi-threading,pitfall" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Kotlin: WrongUseOfGuardedBy :)
@@ -1762,7 +1762,7 @@ class AppConfig {
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="cpu,jpinpoint-rule,multi-threading" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,multi-threading,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //PostfixUnaryExpression[
@@ -1806,7 +1806,7 @@ class Service {
             (jpinpoint-rules)</description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,multi-threading,pitfall" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //IfExpression[
@@ -1842,7 +1842,7 @@ class Cache {
             Solution: keep request data local, immutable, or scope the bean to the request. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="data-mix-up,jpinpoint-rule,multi-threading" type="String" description="classification"/>
+            <property name="tags" value="correctness,data-mix-up,jpinpoint-rule,multi-threading,suspicious" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: Same shared-object/scope handling as AvoidNonPrivateFieldsInSharedObjects. See that rule for why
