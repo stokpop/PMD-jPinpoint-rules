@@ -330,17 +330,22 @@ fun example(n: Int) {
             <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
+(: Runs once when the code is in the body of a singleton @Bean function: nearest code that runs it is that function.
+   A lambda, loop, anonymous function, getter, setter or other function in it runs later or more than once.
+   A non-singleton scope creates the bean on every lookup. The annotation name is the type of the annotation
+   itself, not something in its arguments. :)
+let $runsOnce := function($node as node()) as xs:boolean {
+    exists($node/ancestor::*[self::FunctionDeclaration or self::LambdaLiteral or self::LoopStatement
+                             or self::AnonymousFunction or self::Getter or self::Setter][1]
+        [Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text = 'Bean']
+        [not(Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text
+             = ('Scope', 'RequestScope', 'SessionScope'))])
+}
+return
 (: Branch 1: Regex constructor, matched by signature :)
 //PostfixUnaryExpression[
     (ancestor::FunctionBody or ancestor::LambdaLiteral)
-    (: not in a @Bean function: runs once. A lambda or loop in it runs more than once, so stays flagged.
-       A non-singleton scope creates the bean on every lookup, so stays flagged. The annotation name is the
-       type of the annotation itself, not something in its arguments. :)
-    and not(ancestor::FunctionDeclaration[1][
-            Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text = 'Bean'
-            and not(Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text
-                    = ('Scope', 'RequestScope', 'SessionScope'))]
-        and not(ancestor::LambdaLiteral or ancestor::LoopStatement))
+    and not($runsOnce(.))
     (: the Regex constructor call by type, so an own class named Regex is skipped and an import alias is found.
        The call is directly on the primary expression, the other conditions look at the first suffix. :)
     and PostfixUnarySuffix[1]/CallSuffix
@@ -375,14 +380,7 @@ fun example(n: Int) {
 (: Branch 2: .toRegex() — using @Identifier; matchesSig FQCN for kotlin.text.StringsKt#toRegex needs verification :)
 //PostfixUnaryExpression[
     (ancestor::FunctionBody or ancestor::LambdaLiteral)
-    (: not in a @Bean function: runs once. A lambda or loop in it runs more than once, so stays flagged.
-       A non-singleton scope creates the bean on every lookup, so stays flagged. The annotation name is the
-       type of the annotation itself, not something in its arguments. :)
-    and not(ancestor::FunctionDeclaration[1][
-            Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text = 'Bean'
-            and not(Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text
-                    = ('Scope', 'RequestScope', 'SessionScope'))]
-        and not(ancestor::LambdaLiteral or ancestor::LoopStatement))
+    and not($runsOnce(.))
     and PostfixUnarySuffix/NavigationSuffix[SimpleIdentifier/*/@Text='toRegex']
     (: not called on function parameter :)
     and not(PrimaryExpression[SimpleIdentifier/*/@Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/*/@Text])

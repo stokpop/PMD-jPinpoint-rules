@@ -1029,4 +1029,66 @@ class FilterConfig {
 }
 ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Regex in a @Bean function is still flagged in an anonymous function, a getter and a setter: they run on every call</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>10,15,21</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+interface Holder {
+    val regex: Regex
+}
+
+class FilterConfig {
+
+    @Bean
+    fun anonymousFunction() = fun() = Regex("/api/.*") //bad
+
+    @Bean
+    fun getter() = object : Holder {
+        override val regex: Regex
+            get() = Regex("/api/.*") //bad
+    }
+
+    @Bean
+    fun setter() = object {
+        var text: String = ""
+            set(value) { field = if (Regex("/api/.*").matches(value)) value else "" } //bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>toRegex in a @Bean function is still flagged in an anonymous function, a getter and a setter: they run on every call</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>10,15,21</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+interface Holder {
+    val regex: Regex
+}
+
+class FilterConfig {
+
+    @Bean
+    fun anonymousFunction() = fun() = "/api/.*".toRegex() //bad
+
+    @Bean
+    fun getter() = object : Holder {
+        override val regex: Regex
+            get() = "/api/.*".toRegex() //bad
+    }
+
+    @Bean
+    fun setter() = object {
+        var text: String = ""
+            set(value) { field = if ("/api/.*".toRegex().matches(value)) value else "" } //bad
+    }
+}
+]]></code>
+    </test-code>
 </test-data>
