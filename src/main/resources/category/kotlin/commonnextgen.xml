@@ -749,14 +749,15 @@ class FooGood {
                 <value><![CDATA[
 (: Runs once when the code is in the body of a singleton @Bean function: nearest code that runs it is that function.
    A lambda, loop, anonymous function, getter, setter or other function in it runs later or more than once.
-   A non-singleton scope creates the bean on every lookup. The annotation name is the type of the annotation
-   itself, not something in its arguments. :)
+   A non-singleton scope creates the bean on every lookup. The annotations are matched by their resolved
+   Spring type, so qualified names and import aliases work and an annotation Bean of another package does not count. :)
 let $runsOnce := function($node as node()) as xs:boolean {
     exists($node/ancestor::*[self::FunctionDeclaration or self::LambdaLiteral or self::LoopStatement
                              or self::AnonymousFunction or self::Getter or self::Setter][1]
-        [Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text = 'Bean']
-        [not(Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text
-             = ('Scope', 'RequestScope', 'SessionScope'))])
+        [pmd-kotlin:hasAnnotation('org.springframework.context.annotation.Bean')]
+        [not(pmd-kotlin:hasAnnotation('org.springframework.context.annotation.Scope')
+             or pmd-kotlin:hasAnnotation('org.springframework.web.context.annotation.RequestScope')
+             or pmd-kotlin:hasAnnotation('org.springframework.web.context.annotation.SessionScope'))])
 }
 return
 (: Branch 1: Regex constructor, matched by signature :)
