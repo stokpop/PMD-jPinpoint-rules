@@ -109,4 +109,62 @@ class Klass {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: apply block sets pool sizes without queue capacity</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>3,7,11,15</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+class Klass {
+    fun core() = ThreadPoolTaskExecutor().apply { // bad
+        setCorePoolSize(10)
+    }
+
+    fun max() = ThreadPoolTaskExecutor().apply { // bad
+        setMaxPoolSize(20)
+    }
+
+    fun coreProperty() = ThreadPoolTaskExecutor().apply { // bad
+        corePoolSize = 10
+    }
+
+    fun maxProperty() = ThreadPoolTaskExecutor().apply { // bad
+        maxPoolSize = 20
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: apply block sets queue capacity</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+class Klass {
+    fun call() = ThreadPoolTaskExecutor().apply {
+        setCorePoolSize(10)
+        setQueueCapacity(10)
+    }
+
+    fun property() = ThreadPoolTaskExecutor().apply {
+        corePoolSize = 10
+        queueCapacity = 10
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: apply block without pool size settings</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+class Klass {
+    fun plain() = ThreadPoolTaskExecutor().apply {
+        initialize()
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

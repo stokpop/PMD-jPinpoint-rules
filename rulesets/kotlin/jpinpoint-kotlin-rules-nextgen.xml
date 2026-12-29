@@ -5455,16 +5455,14 @@ class RetryService {
             <property name="xpath">
                 <value><![CDATA[
 (: Flag ThreadPoolTaskExecutor creations in functions that set core/max pool size but omit queue capacity :)
-//FunctionDeclaration[
-    .//PostfixUnaryExpression[pmd-kotlin:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#<init>(*)')]
-    and (
-        .//NavigationSuffix[SimpleIdentifier/*/@Text=('setCorePoolSize','corePoolSize')]
-        or .//NavigationSuffix[SimpleIdentifier/*/@Text=('setMaxPoolSize','maxPoolSize')]
-    )
-    and not(
-        .//NavigationSuffix[SimpleIdentifier/*/@Text=('setQueueCapacity','queueCapacity')]
-    )
-]/.//PostfixUnaryExpression[pmd-kotlin:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#<init>(*)')]
+//FunctionDeclaration
+    (: names of configured settings: member access like executor.corePoolSize, or without receiver in a lambda on the executor, like apply :)
+    [let $settings := (.//NavigationSuffix/SimpleIdentifier/*/@Text,
+                       .//PostfixUnaryExpression[pmd-kotlin:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#<init>(*)')]
+                           /PostfixUnarySuffix//LambdaLiteral//SimpleIdentifier/*/@Text)
+     return $settings = ('setCorePoolSize','corePoolSize','setMaxPoolSize','maxPoolSize')
+            and not($settings = ('setQueueCapacity','queueCapacity'))]
+/.//PostfixUnaryExpression[pmd-kotlin:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#<init>(*)')]
                 ]]></value>
             </property>
         </properties>
