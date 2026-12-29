@@ -1091,4 +1091,66 @@ class FilterConfig {
 }
 ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Fix Request: false positive for Regex in a lazy initializer of a property, it runs once</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import kotlin.LazyThreadSafetyMode
+
+val topLevelPattern by lazy { Regex("/top/.*") }
+
+class LazyPatterns {
+    val simple by lazy { Regex("/api/.*") }
+    val withMode by lazy(LazyThreadSafetyMode.NONE) { "/v1/.*".toRegex() }
+    val plainLazy = lazy { Regex("/v2/.*") }
+
+    companion object {
+        val shared by lazy { Regex("/shared/.*") }
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Regex in a lambda that is not a property lazy initializer, a local lazy and a lambda in a lazy initializer is still flagged</description>
+        <expected-problems>5</expected-problems>
+        <expected-linenumbers>6,7,10,16,20</expected-linenumbers>
+        <code><![CDATA[
+import kotlin.LazyThreadSafetyMode
+
+fun <T> delayed(block: () -> T): Lazy<T> = lazy(block)
+
+class NotLazyOnce {
+    val lambdaProperty = { path: String -> Regex("/api/.*").matches(path) } //bad
+    val otherDelegate by delayed { Regex("/api/.*") } //bad
+
+    fun localLazy(path: String): Boolean {
+        val local by lazy { Regex("/api/.*") } //bad
+        return local.matches(path)
+    }
+
+    val loopInLazy by lazy {
+        for (count in 1..2) {
+            Regex("/api/.*").matches("/api/v1") //bad
+        }
+    }
+
+    val returnedLambda by lazy { { path: String -> Regex("/api/.*").matches(path) } } //bad
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>A function named lazy of your own is not kotlin.lazy: its lambda is not exempt</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+class OwnLazy {
+    fun <T> lazy(block: () -> T): T = block()
+
+    val own by lazy { Regex("/api/.*") } //bad
+}
+]]></code>
+    </test-code>
 </test-data>

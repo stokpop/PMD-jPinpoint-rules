@@ -752,11 +752,17 @@ class FooGood {
    A non-singleton scope creates the bean on every lookup. The annotation name is the type of the annotation
    itself, not something in its arguments. :)
 let $runsOnce := function($node as node()) as xs:boolean {
-    exists($node/ancestor::*[self::FunctionDeclaration or self::LambdaLiteral or self::LoopStatement
-                             or self::AnonymousFunction or self::Getter or self::Setter][1]
-        [Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text = 'Bean']
-        [not(Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text
-             = ('Scope', 'RequestScope', 'SessionScope'))])
+    let $scope := $node/ancestor::*[self::FunctionDeclaration or self::LambdaLiteral or self::LoopStatement
+                                    or self::AnonymousFunction or self::Getter or self::Setter][1]
+    return
+        exists($scope
+            [Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text = 'Bean']
+            [not(Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text
+                 = ('Scope', 'RequestScope', 'SessionScope'))])
+        (: the initializer lambda of a lazy property outside a function runs once :)
+        or exists($scope
+            [parent::AnnotatedLambda/parent::CallSuffix/parent::PostfixUnarySuffix/parent::PostfixUnaryExpression[pmd-kotlin:matchesSig('kotlin#lazy(*)')]]
+            [ancestor::PropertyDeclaration[1][not(ancestor::FunctionBody or ancestor::LambdaLiteral)]])
 }
 return
 (: Branch 1: Regex constructor, matched by signature :)
